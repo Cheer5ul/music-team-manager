@@ -141,6 +141,6 @@ Documentation in Russian language is available [here](docs/ru).
 ## 🗺️ Roadmap
 
 - [x] English UI
-- [ ] Telegram bot notifications for due/overdue tasks
+- [x] Telegram bot notifications for due/overdue tasks
 - [ ] Structured logging with Serilog
 - [ ] Automated tests
