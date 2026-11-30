@@ -10,6 +10,8 @@ public static class UserErrors
         public const string DoesNotExist = "User.DoesNotExist";
         public const string InvalidPassword = "User.InvalidPassword";
         public const string IncorrectCurrentPassword = "User.IncorrectCurrentPassword";
+        public const string AccessDenied = "User.AccessDenied";
+        public const string CannotChangeOwnStatus = "User.CannotChangeOwnStatus";
     }
     public static Error InvalidUsername(string username) => 
         new Error(Codes.InvalidUsername,
@@ -48,5 +50,15 @@ public static class UserErrors
     public static Error IncorrectCurrentPassword() =>
         new Error(Codes.IncorrectCurrentPassword,
             $"Current password is incorrect.",
+            ErrorType.Validation);
+
+    public static Error AccessDenied() =>
+        new Error(Codes.AccessDenied,
+            "Access to this account is denied.",
+            ErrorType.Forbidden);
+
+    public static Error CannotChangeOwnStatus() =>
+        new Error(Codes.CannotChangeOwnStatus,
+            "You cannot change your own status.",
             ErrorType.Validation);
 }

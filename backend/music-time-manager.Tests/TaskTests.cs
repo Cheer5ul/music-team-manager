@@ -13,8 +13,7 @@ public class TaskTests(ApiFactory factory)
     [Fact]
     public async Task Created_task_is_returned_by_list_and_details()
     {
-        var client = factory.CreateApiClient();
-        await client.RegisterAndLogin();
+        var client = await factory.CreateApprovedClient();
         var me = await client.GetFromJsonAsync<MeResponse>("/auth/me");
         var title = $"Mix {Guid.NewGuid():N}"[..20];
 
@@ -35,8 +34,7 @@ public class TaskTests(ApiFactory factory)
     [Fact]
     public async Task Task_with_past_due_date_is_rejected()
     {
-        var client = factory.CreateApiClient();
-        await client.RegisterAndLogin();
+        var client = await factory.CreateApprovedClient();
 
         var create = await client.PostAsJsonAsync("/tasks",
             new { title = "Too late", dueDate = DateTime.UtcNow.AddDays(-1), description = (string?)null });
@@ -47,8 +45,7 @@ public class TaskTests(ApiFactory factory)
     [Fact]
     public async Task Status_update_and_delete_work()
     {
-        var client = factory.CreateApiClient();
-        await client.RegisterAndLogin();
+        var client = await factory.CreateApprovedClient();
         var me = await client.GetFromJsonAsync<MeResponse>("/auth/me");
         await client.PostAsJsonAsync("/tasks",
             new { title = "Record vocals", dueDate = DateTime.UtcNow.AddDays(2), description = (string?)null });

@@ -7,8 +7,11 @@ public static class ApiClientExtensions
 {
     public const string DefaultPassword = "test-password-123";
 
+    public record Me(Guid Id, string Username, string Status, bool IsSiteAdmin);
+
     public static string UniqueUsername(string prefix = "user") => $"{prefix}-{Guid.NewGuid():N}"[..30];
 
+    /// <summary>Registers and logs in. The account stays Pending until an admin approves it.</summary>
     public static async Task<string> RegisterAndLogin(this HttpClient client, string? username = null)
     {
         username ??= UniqueUsername();
@@ -21,4 +24,7 @@ public static class ApiClientExtensions
 
         return username;
     }
+
+    public static async Task<Me> GetMe(this HttpClient client) =>
+        (await client.GetFromJsonAsync<Me>("/auth/me"))!;
 }

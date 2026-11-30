@@ -1,8 +1,9 @@
-﻿using System.Security.Claims;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
+using music_time_manager.API.Authorization;
 using music_time_manager.API.DTOs;
 using music_time_manager.API.Extensions;
 using music_time_manager.Application.DTOs;
@@ -70,7 +71,7 @@ public class AuthController : ControllerBase
     }
     
     [HttpPost("logout")]
-    [Authorize]
+    [Authorize(Policy = Policies.Authenticated)]
     [EnableRateLimiting("per-user")]
     public ActionResult Logout()
     {
@@ -79,9 +80,9 @@ public class AuthController : ControllerBase
     }
 
     [HttpGet("me")]
-    [Authorize]
+    [Authorize(Policy = Policies.Authenticated)]
     [EnableRateLimiting("per-user")]
-    public async Task<ActionResult<UserResponseWithId>> Me(CancellationToken ct)
+    public async Task<ActionResult<MeResponse>> Me(CancellationToken ct)
     {
         var userId = User.GetUserId();
         if(userId is null) return Unauthorized();
@@ -91,6 +92,6 @@ public class AuthController : ControllerBase
 
         var user = result.Value!;
 
-        return Ok(new UserResponseWithId(user.Id, user.UserName));
+        return Ok(new MeResponse(user.Id, user.UserName, user.Status, user.IsSiteAdmin));
     }
 }

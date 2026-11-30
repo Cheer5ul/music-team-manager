@@ -34,7 +34,7 @@ namespace music_time_manager.Persistence.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("SubtaskAssignees", (string)null);
+                    b.ToTable("SubtaskAssignees");
                 });
 
             modelBuilder.Entity("music_time_manager.Persistence.Entities.SubtaskEntity", b =>
@@ -60,7 +60,7 @@ namespace music_time_manager.Persistence.Migrations
 
                     b.HasIndex("TaskId");
 
-                    b.ToTable("Subtasks", (string)null);
+                    b.ToTable("Subtasks");
                 });
 
             modelBuilder.Entity("music_time_manager.Persistence.Entities.TaskAssigneeEntity", b =>
@@ -75,7 +75,7 @@ namespace music_time_manager.Persistence.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("TaskAssignees", (string)null);
+                    b.ToTable("TaskAssignees");
                 });
 
             modelBuilder.Entity("music_time_manager.Persistence.Entities.TaskEntity", b =>
@@ -114,7 +114,7 @@ namespace music_time_manager.Persistence.Migrations
 
                     b.HasIndex("RecreatedFromTaskId");
 
-                    b.ToTable("Tasks", (string)null);
+                    b.ToTable("Tasks");
                 });
 
             modelBuilder.Entity("music_time_manager.Persistence.Entities.TelegramLinkEntity", b =>
@@ -127,7 +127,7 @@ namespace music_time_manager.Persistence.Migrations
 
                     b.HasKey("UserId", "ChatId");
 
-                    b.ToTable("TelegramLinks", (string)null);
+                    b.ToTable("TelegramLinks");
                 });
 
             modelBuilder.Entity("music_time_manager.Persistence.Entities.UserEntity", b =>
@@ -136,10 +136,21 @@ namespace music_time_manager.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsSiteAdmin")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("PasswordHash")
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("PasswordHash");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
 
                     b.Property<string>("UserName")
                         .IsRequired()
@@ -149,7 +160,9 @@ namespace music_time_manager.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Users", (string)null);
+                    b.HasIndex("Status");
+
+                    b.ToTable("Users");
                 });
 
             modelBuilder.Entity("music_time_manager.Persistence.TelegramLinkTokenEntity", b =>
@@ -167,7 +180,7 @@ namespace music_time_manager.Persistence.Migrations
 
                     b.HasKey("UserId");
 
-                    b.ToTable("TelegramLinkTokens", (string)null);
+                    b.ToTable("TelegramLinkTokens");
                 });
 
             modelBuilder.Entity("music_time_manager.Persistence.Entities.SubtaskAssigneeEntity", b =>

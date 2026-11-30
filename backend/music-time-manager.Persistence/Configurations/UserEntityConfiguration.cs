@@ -19,5 +19,12 @@ public class UserEntityConfiguration : IEntityTypeConfiguration<UserEntity>
         builder.Property(user => user.PasswordHash)
             .HasColumnName(nameof(UserEntity.PasswordHash))
             .IsRequired();
+
+        builder.Property(user => user.Status)
+            .HasConversion<string>()
+            .HasMaxLength(20)
+            .IsRequired();
+
+        builder.HasIndex(user => user.Status);
     }
 }

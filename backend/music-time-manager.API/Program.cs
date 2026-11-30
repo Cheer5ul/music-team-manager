@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.Security.Claims;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
@@ -13,7 +13,9 @@ using music_time_manager.Application.Services;
 using music_time_manager.Infrastructure;
 using music_time_manager.Infrastructure.Options;
 using music_time_manager.Persistence;
+using music_time_manager.API.Authorization;
 using music_time_manager.API.Extensions;
+using music_time_manager.Persistence.Repositories;
 using music_time_manager.API.Middlewares.ExceptionHandlers;
 using music_time_manager.Application.Interfaces.Services;
 using music_time_manager.Infrastructure.Notifications;
@@ -43,11 +45,24 @@ builder.Services.AddControllers()
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
     });
 
+builder.Services.AddMemoryCache();
+builder.Services.AddScoped<UserAccessCache>();
+builder.Services.AddScoped<IAuthorizationHandler, ApprovedUserHandler>();
+
 builder.Services.AddAuthorization(options =>
 {
-    options.FallbackPolicy = new AuthorizationPolicyBuilder()
+    // [Authorize] and endpoints without attributes both require an approved account.
+    var approved = new AuthorizationPolicyBuilder()
         .RequireAuthenticatedUser()
+        .AddRequirements(new ApprovedUserRequirement(requireSiteAdmin: false))
         .Build();
+    options.DefaultPolicy = approved;
+    options.FallbackPolicy = approved;
+
+    options.AddPolicy(Policies.Authenticated, policy => policy.RequireAuthenticatedUser());
+    options.AddPolicy(Policies.SiteAdmin, policy => policy
+        .RequireAuthenticatedUser()
+        .AddRequirements(new ApprovedUserRequirement(requireSiteAdmin: true)));
 });
 
 builder.Services.AddHealthChecks();
@@ -207,6 +222,15 @@ using (var scope = app.Services.CreateScope())
     {
         var dbContext = serviceProvider.GetRequiredService<MusicTimeManagerDbContext>();
         await DbInitializer.InitializeAsync(dbContext);
+
+        // Site admin comes from config, never from the API. Only an existing account is promoted.
+        var adminUsername = app.Configuration["Admin:Username"];
+        if (!string.IsNullOrWhiteSpace(adminUsername))
+        {
+            var userRepository = serviceProvider.GetRequiredService<IUserRepository>();
+            if (!await userRepository.PromoteToSiteAdmin(adminUsername, CancellationToken.None))
+                logger.LogWarning("Admin user {Username} not found: register it and restart", adminUsername);
+        }
     }
     catch (Exception ex)
     {

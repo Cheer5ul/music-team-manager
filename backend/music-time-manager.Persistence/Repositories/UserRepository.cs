@@ -19,10 +19,7 @@ public class UserRepository : IUserRepository
             .AsNoTracking()
             .ToListAsync(ct);
         
-        var users = userEntities.Select(u => 
-            User.Reconstitute(u.Id, u.UserName, u.PasswordHash)).ToList();
-        
-        return users;
+        return userEntities.Select(ToDomain).ToList();
     }
 
     public async Task<User?> GetByUsername(string username, CancellationToken ct)
@@ -33,8 +30,7 @@ public class UserRepository : IUserRepository
         
         if(userEntity == null) return null;
         
-        var user = User.Reconstitute(userEntity.Id, userEntity.UserName, userEntity.PasswordHash);
-        return user;
+        return ToDomain(userEntity);
     }
 
     public async Task<User?> GetById(Guid id, CancellationToken ct)
@@ -45,8 +41,7 @@ public class UserRepository : IUserRepository
         
         if(userEntity == null) return null;
         
-        var user = User.Reconstitute(userEntity.Id, userEntity.UserName, userEntity.PasswordHash);
-        return user;
+        return ToDomain(userEntity);
     }
 
     public async Task<(int CompletedCount, int MissedCound)> GetStats(Guid userId, CancellationToken ct)
@@ -85,6 +80,9 @@ public class UserRepository : IUserRepository
             Id = user.Id,
             UserName = user.UserName,
             PasswordHash = user.PasswordHash,
+            Status = user.Status,
+            IsSiteAdmin = user.IsSiteAdmin,
+            CreatedAt = user.CreatedAt,
         };
         
         await _dbContext.Users.AddAsync(userEntity, ct);
@@ -113,4 +111,39 @@ public class UserRepository : IUserRepository
         await _dbContext.Users.Where(u => u.Id == id)
             .ExecuteDeleteAsync(ct);
     }
+
+    public async Task<List<User>> GetByStatus(UserStatus? status, CancellationToken ct)
+    {
+        var query = _dbContext.Users.AsNoTracking();
+        if (status is not null) query = query.Where(u => u.Status == status);
+
+        var userEntities = await query.OrderBy(u => u.CreatedAt).ToListAsync(ct);
+        return userEntities.Select(ToDomain).ToList();
+    }
+
+    public async Task<List<Guid>> GetSiteAdminIds(CancellationToken ct)
+    {
+        return await _dbContext.Users
+            .Where(u => u.IsSiteAdmin)
+            .Select(u => u.Id)
+            .ToListAsync(ct);
+    }
+
+    public async Task UpdateStatus(Guid id, UserStatus status, CancellationToken ct)
+    {
+        await _dbContext.Users.Where(u => u.Id == id)
+            .ExecuteUpdateAsync(s => s.SetProperty(u => u.Status, status), ct);
+    }
+
+    public async Task<bool> PromoteToSiteAdmin(string username, CancellationToken ct)
+    {
+        var updated = await _dbContext.Users.Where(u => u.UserName == username)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(u => u.IsSiteAdmin, true)
+                .SetProperty(u => u.Status, UserStatus.Approved), ct);
+        return updated > 0;
+    }
+
+    private static User ToDomain(UserEntity u) =>
+        User.Reconstitute(u.Id, u.UserName, u.PasswordHash, u.Status, u.IsSiteAdmin, u.CreatedAt);
 }

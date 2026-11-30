@@ -13,4 +13,9 @@ public interface IUserRepository
     Task UpdateUsername(Guid id, string newUsername, CancellationToken ct);
     Task UpdatePassword(Guid id, string newPassword, CancellationToken ct);
     Task Delete(Guid id, CancellationToken ct);
+    Task<List<User>> GetByStatus(UserStatus? status, CancellationToken ct);
+    Task<List<Guid>> GetSiteAdminIds(CancellationToken ct);
+    Task UpdateStatus(Guid id, UserStatus status, CancellationToken ct);
+    /// <summary>Makes the user a site admin and approves them. False if no such user.</summary>
+    Task<bool> PromoteToSiteAdmin(string username, CancellationToken ct);
 }

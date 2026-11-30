@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using music_time_manager.Application.Interfaces.Services;
 using music_time_manager.Infrastructure.Notifications;
+using music_time_manager.Persistence.Repositories;
 using Testcontainers.PostgreSql;
 
 namespace music_time_manager.Tests.Infrastructure;
@@ -42,6 +43,38 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         BaseAddress = new Uri("https://localhost"),
         HandleCookies = true,
     });
+
+    private HttpClient? _adminClient;
+
+    /// <summary>
+    /// Client signed in as a site admin. Promoted through the repository,
+    /// the same way Program promotes the configured Admin:Username at startup.
+    /// </summary>
+    public async Task<HttpClient> GetAdminClient()
+    {
+        if (_adminClient is not null) return _adminClient;
+
+        var client = CreateApiClient();
+        var username = await client.RegisterAndLogin(ApiClientExtensions.UniqueUsername("admin"));
+        using (var scope = Services.CreateScope())
+        {
+            var users = scope.ServiceProvider.GetRequiredService<IUserRepository>();
+            Assert.True(await users.PromoteToSiteAdmin(username, CancellationToken.None));
+        }
+        return _adminClient = client;
+    }
+
+    /// <summary>Registers a user, has the admin approve them, returns their signed-in client.</summary>
+    public async Task<HttpClient> CreateApprovedClient()
+    {
+        var client = CreateApiClient();
+        await client.RegisterAndLogin();
+        var me = await client.GetMe();
+
+        var approve = await (await GetAdminClient()).PostAsync($"/admin/users/{me.Id}/approve", null);
+        Assert.Equal(System.Net.HttpStatusCode.OK, approve.StatusCode);
+        return client;
+    }
 
     public Task InitializeAsync() => _db.StartAsync();
 

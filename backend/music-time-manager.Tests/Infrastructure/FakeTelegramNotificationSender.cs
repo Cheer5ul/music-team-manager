@@ -11,4 +11,6 @@ public sealed class FakeTelegramNotificationSender : ITelegramNotificationSender
         Task.FromResult(Result.Success);
 
     public string BuildStartLink(string token) => $"https://t.me/test_bot?start={token}";
+
+    public Task NotifySiteAdminsAsync(string text, CancellationToken ct = default) => Task.CompletedTask;
 }

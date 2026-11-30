@@ -1,4 +1,5 @@
-﻿using music_time_manager.Core.Errors.User;
+using music_time_manager.Application.Interfaces.Services;
+using music_time_manager.Core.Errors.User;
 using music_time_manager.Core.Models;
 using music_time_manager.Core.Result;
 using music_time_manager.Infrastructure;
@@ -11,11 +12,14 @@ public class UserService : IUserService
     private readonly IUserRepository _userRepository;
     private readonly IPasswordHasher _passwordHasher;
     private readonly IJwtProvider _jwtProvider;
+    private readonly ITelegramNotificationSender _tgNotificationSender;
     
     public UserService(IUserRepository userRepository,
         IPasswordHasher passwordHasher,
-        IJwtProvider jwtProvider)
+        IJwtProvider jwtProvider,
+        ITelegramNotificationSender tgNotificationSender)
     {
+        _tgNotificationSender = tgNotificationSender;
         _userRepository = userRepository;
         _passwordHasher = passwordHasher;
         _jwtProvider = jwtProvider;
@@ -43,6 +47,9 @@ public class UserService : IUserService
         
         await _userRepository.Create(user.Value!, ct);
 
+        await _tgNotificationSender.NotifySiteAdminsAsync(
+            $"New user '{username}' is waiting for approval.", ct);
+
         return Result.Success;
     }
 
@@ -56,6 +63,12 @@ public class UserService : IUserService
         if (result == false)
         {
             return ResultT<string>.Failures([UserErrors.FailedToLogin()]);
+        }
+
+        // Pending users may log in: the app shows them a "waiting for approval" screen.
+        if (user.Status is UserStatus.Rejected or UserStatus.Banned)
+        {
+            return ResultT<string>.Failures([UserErrors.AccessDenied()]);
         }
 
         var token = _jwtProvider.GenerateToken(user);
@@ -125,6 +138,22 @@ public class UserService : IUserService
     public async Task<Result> Delete(Guid id, CancellationToken ct = default)
     {
         await _userRepository.Delete(id, ct);
+        return Result.Success;
+    }
+
+    public async Task<ResultT<List<User>>> GetByStatus(UserStatus? status, CancellationToken ct = default)
+    {
+        return ResultT<List<User>>.Success(await _userRepository.GetByStatus(status, ct));
+    }
+
+    public async Task<Result> SetStatus(Guid actorId, Guid userId, UserStatus status, CancellationToken ct = default)
+    {
+        if (actorId == userId) return Result.Failures([UserErrors.CannotChangeOwnStatus()]);
+
+        var user = await _userRepository.GetById(userId, ct);
+        if (user is null) return Result.Failures([UserErrors.DoesNotExist(userId)]);
+
+        await _userRepository.UpdateStatus(userId, status, ct);
         return Result.Success;
     }
 }
