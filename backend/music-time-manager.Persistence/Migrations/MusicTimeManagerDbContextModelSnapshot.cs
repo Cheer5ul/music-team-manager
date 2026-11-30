@@ -184,6 +184,9 @@ namespace music_time_manager.Persistence.Migrations
                     b.Property<DateTime>("DueDate")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("GroupId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid?>("RecreatedFromTaskId")
                         .HasColumnType("uuid");
 
@@ -200,6 +203,8 @@ namespace music_time_manager.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("RecreatedFromTaskId");
+
+                    b.HasIndex("GroupId", "DueDate");
 
                     b.ToTable("Tasks");
                 });
@@ -351,10 +356,17 @@ namespace music_time_manager.Persistence.Migrations
 
             modelBuilder.Entity("music_time_manager.Persistence.Entities.TaskEntity", b =>
                 {
+                    b.HasOne("music_time_manager.Persistence.Entities.GroupEntity", "Group")
+                        .WithMany()
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
                     b.HasOne("music_time_manager.Persistence.Entities.TaskEntity", "RecreatedFromTask")
                         .WithMany("RecreatedTasks")
                         .HasForeignKey("RecreatedFromTaskId")
                         .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Group");
 
                     b.Navigation("RecreatedFromTask");
                 });

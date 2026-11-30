@@ -1,7 +1,8 @@
-﻿using music_time_manager.Application.Interfaces.Services;
+using music_time_manager.Application.Interfaces.Services;
 using music_time_manager.Infrastructure;
 using music_time_manager.Core.Errors;
 using music_time_manager.Core.Errors.User;
+using music_time_manager.Core.Interfaces;
 using music_time_manager.Core.Models;
 using music_time_manager.Core.Result;
 using music_time_manager.Persistence.Repositories;
@@ -14,17 +15,21 @@ public class TaskService : ITaskService
     private readonly ITaskRepository _taskRepository;
     private readonly IUserRepository _userRepository;
     private readonly ITelegramNotificationSender _tgNotificationSender;
-    
+    private readonly IGroupRepository _groupRepository;
+
     public TaskService(ITaskRepository repository,
         IUserRepository userRepository,
-        ITelegramNotificationSender tgNotificationSender)
+        ITelegramNotificationSender tgNotificationSender,
+        IGroupRepository groupRepository)
     {
+        _groupRepository = groupRepository;
         _taskRepository = repository;
         _userRepository = userRepository;
         _tgNotificationSender = tgNotificationSender;
     }
 
     public async Task<ResultT<List<Task>>> GetTasks(
+        Guid groupId,
         Status? status,
         bool? isOverdue,
         Guid? assigneeId,
@@ -35,36 +40,37 @@ public class TaskService : ITaskService
         CancellationToken ct = default)
     {
         var tasks = await _taskRepository.GetTasks(
+            groupId,
             status,
             isOverdue,
             assigneeId,
             createdBy,
             dueBefore,
             dueAfter,
-            hasAssignees, 
+            hasAssignees,
             ct);
 
         return ResultT<List<Task>>.Success(tasks);
     }
 
     public async Task<ResultT<(Task task, IReadOnlyList<TaskAssignee> assignees)>> GetTask(
-        Guid taskId, CancellationToken ct = default)
+        Guid groupId, Guid taskId, CancellationToken ct = default)
     {
-        var doesTaskExist = await _taskRepository.DoesTaskExist(taskId, ct);
+        var doesTaskExist = await _taskRepository.DoesTaskExist(groupId, taskId, ct);
         if(doesTaskExist == false) return ResultT<(Task task, IReadOnlyList<TaskAssignee> assignees)>
             .Failures([TaskErrors.DoesNotExist(taskId)]);
-        
-        var taskAndAssignees = await _taskRepository.GetTask(taskId, ct);
-        
+
+        var taskAndAssignees = await _taskRepository.GetTask(groupId, taskId, ct);
+
         return ResultT<(Task task, IReadOnlyList<TaskAssignee> assignees)>.Success(taskAndAssignees);
     }
 
-    public async Task<Result> CreateTask(string title, DateTime dueDate,
+    public async Task<Result> CreateTask(Guid groupId, string title, DateTime dueDate,
         Guid createdBy, string? description, CancellationToken ct = default)
     {
         var doesUserExist = await _userRepository.GetById(createdBy, ct);
         if(doesUserExist is null) return Result.Failures([UserErrors.DoesNotExist(createdBy)]);
-        
+
         var task = Task.Create(
             title,
             dueDate,
@@ -72,61 +78,58 @@ public class TaskService : ITaskService
             new List<Subtask>(),
             description,
             null);
-        
+
         if(task.IsFailure) return Result.Failures(task.Errors);
-        
-        await  _taskRepository.CreateTask(task.Value!, ct);
-        
+
+        await  _taskRepository.CreateTask(groupId, task.Value!, ct);
+
         return Result.Success;
     }
 
-    public async Task<Result> AssignUsersToTask(Guid taskId, List<Guid> userIds, CancellationToken ct = default)
+    public async Task<Result> AssignUsersToTask(Guid groupId, Guid taskId, List<Guid> userIds, CancellationToken ct = default)
     {
         if (userIds.Count == 0)
         {
             return Result.Failures([TaskErrors.MustHaveAtLeastOneAssignee()]);
         }
-        
-        var doesTaskExist = await _taskRepository.DoesTaskExist(taskId, ct);
+
+        var doesTaskExist = await _taskRepository.DoesTaskExist(groupId, taskId, ct);
         if(!doesTaskExist) return Result.Failures([TaskErrors.DoesNotExist(taskId)]);
 
-        foreach (var userId in userIds)
-        {
-            var doesUserExist = await _userRepository.GetById(userId, ct);
-            if(doesUserExist == null) return Result.Failures([UserErrors.DoesNotExist(userId)]);
-        }
-        
+        var notMember = await FindNonMember(groupId, userIds, ct);
+        if (notMember is not null) return Result.Failures([TaskErrors.AssigneeNotInGroup(notMember.Value)]);
+
         var assignees = userIds
             .Select(userId => TaskAssignee.Reconstitute(taskId, userId, null))
             .ToList();
 
         await _taskRepository.ReplaceTaskAssignees(taskId, assignees, ct);
-        
+
         // Notifying users
         foreach (var userId in userIds)
         {
             await _tgNotificationSender.NotifyUserAsync(userId, ct);
         }
-        
+
         return Result.Success;
     }
 
-    public async Task<Result> UpdateStatus(Guid taskId, Status status, CancellationToken ct = default)
+    public async Task<Result> UpdateStatus(Guid groupId, Guid taskId, Status status, CancellationToken ct = default)
     {
-        var doesTaskExist = await _taskRepository.DoesTaskExist(taskId, ct);
+        var doesTaskExist = await _taskRepository.DoesTaskExist(groupId, taskId, ct);
         if(!doesTaskExist) return Result.Failures([TaskErrors.DoesNotExist(taskId)]);
-        
+
         await _taskRepository.UpdateTaskStatus(taskId, status, ct);
         return Result.Success;
     }
 
     public async Task<Result> UpdateTaskTitle(
-        Guid id, string? title,
+        Guid groupId, Guid id, string? title,
         CancellationToken ct = default)
     {
-        var doesTaskExist = await _taskRepository.DoesTaskExist(id, ct);
+        var doesTaskExist = await _taskRepository.DoesTaskExist(groupId, id, ct);
         if(!doesTaskExist) return Result.Failures([TaskErrors.DoesNotExist(id)]);
-        
+
         var result = Task.UpdateTitle(title);
         if(result.IsFailure) return Result.Failures(result.Errors);
 
@@ -135,42 +138,42 @@ public class TaskService : ITaskService
     }
 
     public async Task<Result> UpdateTaskDescription(
-        Guid id, string? description, CancellationToken ct = default)
+        Guid groupId, Guid id, string? description, CancellationToken ct = default)
     {
-        var doesTaskExist = await _taskRepository.DoesTaskExist(id, ct);
+        var doesTaskExist = await _taskRepository.DoesTaskExist(groupId, id, ct);
         if(!doesTaskExist) return Result.Failures([TaskErrors.DoesNotExist(id)]);
-        
+
         var result = Task.UpdateDescription(description);
         if(result.IsFailure) return Result.Failures(result.Errors);
-        
+
         await _taskRepository.UpdateTaskDescription(id, description, ct);
         return Result.Success;
     }
 
     public async Task<Result> UpdateTaskDueDate(
-        Guid id, DateTime? dueDate, CancellationToken ct = default)
+        Guid groupId, Guid id, DateTime? dueDate, CancellationToken ct = default)
     {
-        var doesTaskExist = await _taskRepository.DoesTaskExist(id, ct);
+        var doesTaskExist = await _taskRepository.DoesTaskExist(groupId, id, ct);
         if(!doesTaskExist) return Result.Failures([TaskErrors.DoesNotExist(id)]);
-        
+
         var result = Task.UpdateDueDate(dueDate);
         if(result.IsFailure) return Result.Failures(result.Errors);
-        
+
         await _taskRepository.UpdateTaskDueDate(id, dueDate.Value, ct);
         return Result.Success;
     }
 
-    public async Task<Result> RecreateTask(Guid taskId,
-        DateTime newDueDate, 
-        string? newTitle, 
+    public async Task<Result> RecreateTask(Guid groupId, Guid taskId,
+        DateTime newDueDate,
+        string? newTitle,
         string? newDescription,
         List<Guid>? newAssigneeIds,
         CancellationToken ct = default)
     {
-        var doesTaskExist = await _taskRepository.DoesTaskExist(taskId, ct);
+        var doesTaskExist = await _taskRepository.DoesTaskExist(groupId, taskId, ct);
         if(doesTaskExist == false) return Result.Failures([TaskErrors.DoesNotExist(taskId)]);
-        
-        var (originalTask, originalAssignees) = await _taskRepository.GetTask(taskId, ct);
+
+        var (originalTask, originalAssignees) = await _taskRepository.GetTask(groupId, taskId, ct);
 
         var newTask = Task.Create(
             title: newTitle ?? originalTask.Title,
@@ -179,22 +182,31 @@ public class TaskService : ITaskService
             subtasks: new List<Subtask>(),
             description: newDescription ?? originalTask.Description,
             recreatedFromTaskId: taskId);
-        
-        if(newTask.IsFailure) return Result.Failures(newTask.Errors);
-        
-        var assigneeIds = newAssigneeIds ?? originalAssignees.Select(a => a.UserId).ToList();
 
-        await _taskRepository.RecreateTask(newTask.Value!, assigneeIds, ct);
+        if(newTask.IsFailure) return Result.Failures(newTask.Errors);
+
+        var assigneeIds = newAssigneeIds ?? originalAssignees.Select(a => a.UserId).ToList();
+        var notMember = await FindNonMember(groupId, assigneeIds, ct);
+        if (notMember is not null) return Result.Failures([TaskErrors.AssigneeNotInGroup(notMember.Value)]);
+
+        await _taskRepository.RecreateTask(groupId, newTask.Value!, assigneeIds, ct);
         return Result.Success;
     }
 
-    public async Task<Result> Delete(Guid taskId,
+    public async Task<Result> Delete(Guid groupId, Guid taskId,
         CancellationToken ct = default)
     {
-        var doesTaskExist = await _taskRepository.DoesTaskExist(taskId, ct);
+        var doesTaskExist = await _taskRepository.DoesTaskExist(groupId, taskId, ct);
         if (!doesTaskExist) return Result.Failures([TaskErrors.DoesNotExist(taskId)]);
-        
+
         await _taskRepository.DeleteTask(taskId, ct);
         return Result.Success;
+    }
+
+    private async Task<Guid?> FindNonMember(Guid groupId, IEnumerable<Guid> userIds, CancellationToken ct)
+    {
+        foreach (var userId in userIds)
+            if (await _groupRepository.GetRole(groupId, userId, ct) is null) return userId;
+        return null;
     }
 }

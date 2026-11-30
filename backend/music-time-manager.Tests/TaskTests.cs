@@ -14,20 +14,21 @@ public class TaskTests(ApiFactory factory)
     public async Task Created_task_is_returned_by_list_and_details()
     {
         var client = await factory.CreateApprovedClient();
+        var g = $"/groups/{await client.CreateGroup()}";
         var me = await client.GetFromJsonAsync<MeResponse>("/auth/me");
         var title = $"Mix {Guid.NewGuid():N}"[..20];
 
-        var create = await client.PostAsJsonAsync("/tasks",
+        var create = await client.PostAsJsonAsync($"{g}/tasks",
             new { title, dueDate = DateTime.UtcNow.AddDays(3), description = "First pass" });
         Assert.Equal(HttpStatusCode.OK, create.StatusCode);
 
-        var mine = await client.GetFromJsonAsync<List<TaskItem>>($"/tasks?createdBy={me!.Id}");
+        var mine = await client.GetFromJsonAsync<List<TaskItem>>($"{g}/tasks?createdBy={me!.Id}");
         var task = Assert.Single(mine!);
         Assert.Equal(title, task.Title);
         Assert.Equal("ToDo", task.Status);
         Assert.False(task.IsOverdue);
 
-        var details = await client.GetFromJsonAsync<TaskItem>($"/tasks/{task.Id}");
+        var details = await client.GetFromJsonAsync<TaskItem>($"{g}/tasks/{task.Id}");
         Assert.Equal("First pass", details!.Description);
     }
 
@@ -35,8 +36,9 @@ public class TaskTests(ApiFactory factory)
     public async Task Task_with_past_due_date_is_rejected()
     {
         var client = await factory.CreateApprovedClient();
+        var g = $"/groups/{await client.CreateGroup()}";
 
-        var create = await client.PostAsJsonAsync("/tasks",
+        var create = await client.PostAsJsonAsync($"{g}/tasks",
             new { title = "Too late", dueDate = DateTime.UtcNow.AddDays(-1), description = (string?)null });
 
         Assert.Equal(HttpStatusCode.BadRequest, create.StatusCode);
@@ -46,17 +48,18 @@ public class TaskTests(ApiFactory factory)
     public async Task Status_update_and_delete_work()
     {
         var client = await factory.CreateApprovedClient();
+        var g = $"/groups/{await client.CreateGroup()}";
         var me = await client.GetFromJsonAsync<MeResponse>("/auth/me");
-        await client.PostAsJsonAsync("/tasks",
+        await client.PostAsJsonAsync($"{g}/tasks",
             new { title = "Record vocals", dueDate = DateTime.UtcNow.AddDays(2), description = (string?)null });
-        var task = (await client.GetFromJsonAsync<List<TaskItem>>($"/tasks?createdBy={me!.Id}"))!.Single();
+        var task = (await client.GetFromJsonAsync<List<TaskItem>>($"{g}/tasks?createdBy={me!.Id}"))!.Single();
 
-        var status = await client.PatchAsync($"/tasks/{task.Id}/status?status=Done", null);
+        var status = await client.PatchAsync($"{g}/tasks/{task.Id}/status?status=Done", null);
         Assert.Equal(HttpStatusCode.OK, status.StatusCode);
-        Assert.Equal("Done", (await client.GetFromJsonAsync<TaskItem>($"/tasks/{task.Id}"))!.Status);
+        Assert.Equal("Done", (await client.GetFromJsonAsync<TaskItem>($"{g}/tasks/{task.Id}"))!.Status);
 
-        var delete = await client.DeleteAsync($"/tasks/{task.Id}");
+        var delete = await client.DeleteAsync($"{g}/tasks/{task.Id}");
         Assert.Equal(HttpStatusCode.OK, delete.StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/tasks/{task.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"{g}/tasks/{task.Id}")).StatusCode);
     }
 }

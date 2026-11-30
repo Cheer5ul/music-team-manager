@@ -93,9 +93,24 @@ public class GroupRepository : IGroupRepository
 
     public async Task RemoveMember(Guid groupId, Guid userId, CancellationToken ct)
     {
-        await _dbContext.GroupMembers
-            .Where(m => m.GroupId == groupId && m.UserId == userId)
-            .ExecuteDeleteAsync(ct);
+        // Leaving a group also drops the user's assignments there, in one transaction.
+        var strategy = _dbContext.Database.CreateExecutionStrategy();
+        await strategy.ExecuteAsync(async () =>
+        {
+            await using var transaction = await _dbContext.Database.BeginTransactionAsync(ct);
+
+            await _dbContext.SubtaskAssignees
+                .Where(sa => sa.UserId == userId && sa.Subtask.Task.GroupId == groupId)
+                .ExecuteDeleteAsync(ct);
+            await _dbContext.TaskAssignees
+                .Where(ta => ta.UserId == userId && ta.Task.GroupId == groupId)
+                .ExecuteDeleteAsync(ct);
+            await _dbContext.GroupMembers
+                .Where(m => m.GroupId == groupId && m.UserId == userId)
+                .ExecuteDeleteAsync(ct);
+
+            await transaction.CommitAsync(ct);
+        });
     }
 
     public async Task<List<InviteCode>> GetActiveInvites(Guid groupId, DateTime now, CancellationToken ct)

@@ -19,8 +19,8 @@ public class AdminTests(ApiFactory factory)
         Assert.Equal("Pending", me.Status);
         Assert.False(me.IsSiteAdmin);
 
-        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/tasks")).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/users")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/groups")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/users/" + me.Id)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await client.PostAsync("/auth/logout", null)).StatusCode);
     }
 
@@ -37,7 +37,7 @@ public class AdminTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.OK, (await admin.PostAsync($"/admin/users/{user.Id}/approve", null)).StatusCode);
 
         Assert.Equal("Approved", (await client.GetMe()).Status);
-        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/tasks")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/groups")).StatusCode);
         var stillPending = await admin.GetFromJsonAsync<List<AdminUser>>("/admin/users?status=Pending");
         Assert.DoesNotContain(stillPending!, u => u.Id == user.Id);
     }
@@ -57,13 +57,13 @@ public class AdminTests(ApiFactory factory)
     {
         var client = await factory.CreateApprovedClient();
         var me = await client.GetMe();
-        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/tasks")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/groups")).StatusCode);
 
         var admin = await factory.GetAdminClient();
         Assert.Equal(HttpStatusCode.OK, (await admin.PostAsync($"/admin/users/{me.Id}/ban", null)).StatusCode);
 
         // Same cookie, no re-login: access is gone.
-        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/tasks")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/groups")).StatusCode);
 
         var relogin = await factory.CreateApiClient().PostAsJsonAsync("/auth/login",
             new { username = me.Username, password = ApiClientExtensions.DefaultPassword });

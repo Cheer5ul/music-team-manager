@@ -13,23 +13,14 @@ public class UserRepository : IUserRepository
         _dbContext = dbContext;
     }
 
-    public async Task<List<User>> GetUsers(CancellationToken ct)
-    {
-        var userEntities = await _dbContext.Users
-            .AsNoTracking()
-            .ToListAsync(ct);
-        
-        return userEntities.Select(ToDomain).ToList();
-    }
-
     public async Task<User?> GetByUsername(string username, CancellationToken ct)
     {
         var userEntity = await _dbContext.Users
             .AsNoTracking()
             .FirstOrDefaultAsync(u => u.UserName == username, ct);
-        
+
         if(userEntity == null) return null;
-        
+
         return ToDomain(userEntity);
     }
 
@@ -38,38 +29,40 @@ public class UserRepository : IUserRepository
         var userEntity = await _dbContext.Users
             .AsNoTracking()
             .FirstOrDefaultAsync(u => u.Id == id, ct);
-        
+
         if(userEntity == null) return null;
-        
+
         return ToDomain(userEntity);
     }
 
-    public async Task<(int CompletedCount, int MissedCound)> GetStats(Guid userId, CancellationToken ct)
+    public async Task<(int CompletedCount, int MissedCound)> GetStats(Guid groupId, Guid userId, CancellationToken ct)
     {
         var completedTasksCount = await _dbContext.TaskAssignees
             .AsNoTracking()
-            .Where(ta => ta.UserId == userId && ta.Task.Status == Status.Done)
+            .Where(ta => ta.UserId == userId && ta.Task.GroupId == groupId && ta.Task.Status == Status.Done)
             .CountAsync(ct);
-        
+
         var completedSubtasksCount = await _dbContext.SubtaskAssignees
             .AsNoTracking()
-            .Where(sa => sa.UserId == userId && sa.Subtask.Status == Status.Done)
+            .Where(sa => sa.UserId == userId && sa.Subtask.Task.GroupId == groupId && sa.Subtask.Status == Status.Done)
             .CountAsync(ct);
-        
+
         var missedTaskCount = await _dbContext.TaskAssignees
             .AsNoTracking()
-            .Where(ta => ta.UserId == userId 
+            .Where(ta => ta.UserId == userId
+                         && ta.Task.GroupId == groupId
                          && ta.Task.Status != Status.Done
                          && ta.Task.DueDate < DateTime.UtcNow)
             .CountAsync(ct);
-        
+
         var missedSubtaskCount = await _dbContext.SubtaskAssignees
             .AsNoTracking()
-            .Where(sa => sa.UserId == userId 
+            .Where(sa => sa.UserId == userId
+                         && sa.Subtask.Task.GroupId == groupId
                          && sa.Subtask.Status != Status.Done
                          && sa.Subtask.Task.DueDate < DateTime.UtcNow)
             .CountAsync(ct);
-        
+
         return (completedTasksCount + completedSubtasksCount, missedTaskCount + missedSubtaskCount);
     }
 
@@ -84,7 +77,7 @@ public class UserRepository : IUserRepository
             IsSiteAdmin = user.IsSiteAdmin,
             CreatedAt = user.CreatedAt,
         };
-        
+
         await _dbContext.Users.AddAsync(userEntity, ct);
         await _dbContext.SaveChangesAsync(ct);
     }

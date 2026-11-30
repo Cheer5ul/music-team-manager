@@ -1,7 +1,8 @@
-﻿using System.Security.Claims;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using music_time_manager.API.Authorization;
 using music_time_manager.API.DTOs;
 using music_time_manager.API.Extensions;
 using music_time_manager.Application.DTOs;
@@ -11,7 +12,8 @@ using CoreStatus = music_time_manager.Core.Models.Status;
 namespace music_time_manager.API.Controllers;
 
 [ApiController]
-[Route("tasks")]
+[Route("groups/{groupId:guid}/tasks")]
+[GroupMember]
 public class TaskController : ControllerBase
 {
     private readonly ITaskService _taskService;
@@ -26,11 +28,11 @@ public class TaskController : ControllerBase
     [Authorize]
     [HttpGet]
     [EnableRateLimiting("per-user")]
-    public async Task<ActionResult<List<TaskResponse>>> GetTasks([FromQuery] TaskRequestFilter request, 
+    public async Task<ActionResult<List<TaskResponse>>> GetTasks(Guid groupId, [FromQuery] TaskRequestFilter request, 
         CancellationToken ct)
     {
         var result = await _taskService.GetTasks(
-            status: request.Status,
+            groupId, status: request.Status,
             isOverdue: request.IsOverdue,
             assigneeId: request.AssigneeId,
             createdBy: request.CreatedBy,
@@ -62,9 +64,9 @@ public class TaskController : ControllerBase
     [Authorize]
     [HttpGet("{id:guid}")]
     [EnableRateLimiting("per-user")]
-    public async Task<ActionResult<TaskResponse>> GetTask(Guid id, CancellationToken ct)
+    public async Task<ActionResult<TaskResponse>> GetTask(Guid groupId, Guid id, CancellationToken ct)
     {
-        var result = await _taskService.GetTask(id, ct);
+        var result = await _taskService.GetTask(groupId, id, ct);
         if(result.IsFailure) return _failureHandler.HandleFailure(result, HttpContext);
 
         var assigneesResponse = result.Value.assignees
@@ -101,7 +103,7 @@ public class TaskController : ControllerBase
     [Authorize]
     [HttpPost]
     [EnableRateLimiting("per-user")]
-    public async Task<ActionResult> CreateTask(
+    public async Task<ActionResult> CreateTask(Guid groupId,
         [FromBody] TaskRequest request,
         CancellationToken ct)
     {
@@ -109,7 +111,7 @@ public class TaskController : ControllerBase
         if (createdBy is null) return Unauthorized();
         
         var result = await _taskService.CreateTask(
-            request.Title,
+            groupId, request.Title,
             request.DueDate,
             createdBy.Value,
             request.Description, 
@@ -123,10 +125,10 @@ public class TaskController : ControllerBase
     [Authorize]
     [HttpPut("{id:guid}/assignees")]
     [EnableRateLimiting("per-user")]
-    public async Task<ActionResult> AssignUsers(Guid id, [FromBody] AssigneesUpdateRequest request,
+    public async Task<ActionResult> AssignUsers(Guid groupId, Guid id, [FromBody] AssigneesUpdateRequest request,
         CancellationToken ct)
     {
-        var result = await _taskService.AssignUsersToTask(id, request.UserIds, ct);
+        var result = await _taskService.AssignUsersToTask(groupId, id, request.UserIds, ct);
         if(result.IsFailure) return _failureHandler.HandleFailure(result, HttpContext);
         
         return Ok();
@@ -135,10 +137,10 @@ public class TaskController : ControllerBase
     [Authorize]
     [HttpPatch("{id:guid}/status")]
     [EnableRateLimiting("per-user")]
-    public async Task<ActionResult> UpdateStatus(Guid id, [FromQuery] UpdateStatusRequest request,
+    public async Task<ActionResult> UpdateStatus(Guid groupId, Guid id, [FromQuery] UpdateStatusRequest request,
         CancellationToken ct)
     {
-        var result = await _taskService.UpdateStatus(id, request.Status, ct);
+        var result = await _taskService.UpdateStatus(groupId, id, request.Status, ct);
         
         if(result.IsFailure) return _failureHandler.HandleFailure(result, HttpContext);
         
@@ -148,22 +150,22 @@ public class TaskController : ControllerBase
     [Authorize]
     [HttpPatch("{id:guid}/")]
     [EnableRateLimiting("per-user")]
-    public async Task<ActionResult> UpdateTask(Guid id, [FromBody] UpdateTaskRequest request,
+    public async Task<ActionResult> UpdateTask(Guid groupId, Guid id, [FromBody] UpdateTaskRequest request,
         CancellationToken ct)
     {
         if (request.Title is not null)
         {
-            var result = await _taskService.UpdateTaskTitle(id, request.Title, ct);
+            var result = await _taskService.UpdateTaskTitle(groupId, id, request.Title, ct);
             if(result.IsFailure) return _failureHandler.HandleFailure(result, HttpContext);
         }
         if (request.Description is not null)
         {
-            var result = await _taskService.UpdateTaskDescription(id, request.Description, ct);
+            var result = await _taskService.UpdateTaskDescription(groupId, id, request.Description, ct);
             if(result.IsFailure) return _failureHandler.HandleFailure(result, HttpContext);
         }
         if (request.DueDate is not null)
         {
-            var result = await _taskService.UpdateTaskDueDate(id, request.DueDate, ct);
+            var result = await _taskService.UpdateTaskDueDate(groupId, id, request.DueDate, ct);
             if(result.IsFailure) return _failureHandler.HandleFailure(result, HttpContext);
         }
         return Ok();
@@ -172,11 +174,11 @@ public class TaskController : ControllerBase
     [Authorize]
     [HttpPost("{id:guid}/recreate")]
     [EnableRateLimiting("per-user")]
-    public async Task<ActionResult> RecreateTask(Guid id, [FromQuery] TaskRecreateRequest request,
+    public async Task<ActionResult> RecreateTask(Guid groupId, Guid id, [FromQuery] TaskRecreateRequest request,
         CancellationToken ct)
     {
         var result = await _taskService.RecreateTask(
-            id,
+            groupId, id,
             request.DueDate,
             request.Title,
             request.Description,
@@ -191,9 +193,9 @@ public class TaskController : ControllerBase
     [Authorize]
     [HttpDelete("{id:guid}")]
     [EnableRateLimiting("per-user")]
-    public async Task<ActionResult> DeleteTask(Guid id, CancellationToken ct)
+    public async Task<ActionResult> DeleteTask(Guid groupId, Guid id, CancellationToken ct)
     {
-        var result = await _taskService.Delete(id, ct);
+        var result = await _taskService.Delete(groupId, id, ct);
         
         if(result.IsFailure) return _failureHandler.HandleFailure(result, HttpContext);
             

@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using music_time_manager.Persistence.Entities;
 using Task = music_time_manager.Core.Models.Task;
@@ -17,18 +17,18 @@ public class TaskEntityConfiguration : IEntityTypeConfiguration<TaskEntity>
 
         builder.Property(task => task.Description)
             .HasMaxLength(Task.MAX_DESCRIPTION_LENGTH);
-        
+
         builder.Property(task => task.DueDate)
             .IsRequired();
-        
+
         builder.Property(task => task.CreatedAt)
             .IsRequired();
-        
+
         builder.Property(task => task.Status)
             .HasConversion<string>()
             .HasMaxLength(50)
             .IsRequired();
-        
+
         builder.Property(task => task.CreatedBy)
             .IsRequired();
 
@@ -38,5 +38,13 @@ public class TaskEntityConfiguration : IEntityTypeConfiguration<TaskEntity>
             .WithMany(task => task.RecreatedTasks)
             .HasForeignKey(task => task.RecreatedFromTaskId)
             .OnDelete(DeleteBehavior.SetNull);
+
+        builder.HasOne(task => task.Group)
+            .WithMany()
+            .HasForeignKey(task => task.GroupId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        // Every task query filters by group; most also sort or filter by due date.
+        builder.HasIndex(task => new { task.GroupId, task.DueDate });
     }
 }

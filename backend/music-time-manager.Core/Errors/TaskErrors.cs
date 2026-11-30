@@ -1,4 +1,4 @@
-﻿namespace music_time_manager.Core.Errors;
+namespace music_time_manager.Core.Errors;
 
 public static class TaskErrors
 {
@@ -9,12 +9,13 @@ public static class TaskErrors
         public const string InvalidDueDate = "Task.InvalidDueDate";
         public const string DoesNotExist = "Task.DoesNotExist";
         public const string MustHaveAtLeastOneAssignee = "Task.MustHaveAtLeastOneAssignee";
-    }    
+        public const string AssigneeNotInGroup = "Task.AssigneeNotInGroup";
+    }
     public static Error InvalidTitle(string title) =>
-        new Error(Codes.InvalidTitle, 
+        new Error(Codes.InvalidTitle,
             $"Title '{title}' is invalid.",
             ErrorType.Validation);
-    public static Error InvalidDescription(string description) => 
+    public static Error InvalidDescription(string description) =>
         new Error(Codes.InvalidDescription,
                 $"Description '{description}' is invalid.",
                 ErrorType.Validation);
@@ -31,4 +32,8 @@ public static class TaskErrors
         new Error(Codes.MustHaveAtLeastOneAssignee,
             $"Task must have at least one assignee.",
             ErrorType.DomainInvariantViolation);
+    public static Error AssigneeNotInGroup(Guid userId) =>
+        new Error(Codes.AssigneeNotInGroup,
+            $"User {userId} is not a member of this group.",
+            ErrorType.Validation);
 }

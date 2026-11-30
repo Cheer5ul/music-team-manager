@@ -25,6 +25,15 @@ public static class ApiClientExtensions
         return username;
     }
 
+    public static async Task<Guid> CreateGroup(this HttpClient client, string name = "Band")
+    {
+        var response = await client.PostAsJsonAsync("/groups", new { name });
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<IdOnly>())!.Id;
+    }
+
+    private record IdOnly(Guid Id);
+
     public static async Task<Me> GetMe(this HttpClient client) =>
         (await client.GetFromJsonAsync<Me>("/auth/me"))!;
 }

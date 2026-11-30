@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using music_time_manager.Core.Models;
 using music_time_manager.Persistence.Entities;
 using Task = System.Threading.Tasks.Task;
@@ -8,13 +8,14 @@ namespace music_time_manager.Persistence.Repositories;
 public class TaskRepository : ITaskRepository
 {
     private readonly MusicTimeManagerDbContext _dbContext;
-    
+
     public TaskRepository(MusicTimeManagerDbContext dbContext)
     {
         _dbContext = dbContext;
     }
 
     public async Task<List<Core.Models.Task>> GetTasks(
+        Guid groupId,
         Status? status,
         bool? isOverdue,
         Guid? assigneeId,
@@ -23,16 +24,16 @@ public class TaskRepository : ITaskRepository
         DateTime? dueAfter,
         bool? hasAssignees,
         CancellationToken ct = default)
-    
+
     {
-        var query = _dbContext.Tasks.AsNoTracking().AsQueryable();
-        
+        var query = _dbContext.Tasks.AsNoTracking().Where(t => t.GroupId == groupId);
+
         if(status.HasValue)
             query = query.Where(t => t.Status == status.Value);
         if (isOverdue.HasValue)
             query = isOverdue.Value
                 ? query.Where(t => t.DueDate < DateTime.UtcNow && t.Status != Status.Done)
-                : query.Where(t => t.DueDate >= DateTime.UtcNow || t.Status == Status.Done); 
+                : query.Where(t => t.DueDate >= DateTime.UtcNow || t.Status == Status.Done);
         if(assigneeId.HasValue)
             query = query.Where(t => t.TaskAssignees.Any(ta => ta.UserId == assigneeId.Value));
         if(createdBy.HasValue)
@@ -45,8 +46,8 @@ public class TaskRepository : ITaskRepository
             query = hasAssignees.Value
                 ? query.Where(t => t.TaskAssignees.Any())
                 : query.Where(t => !t.TaskAssignees.Any());
-        
-        
+
+
         var taskEntities = await query.ToListAsync(ct);
 
         var tasks = taskEntities
@@ -61,28 +62,28 @@ public class TaskRepository : ITaskRepository
                 te.Description,
                 te.RecreatedFromTaskId))
             .ToList();
-        
+
         return tasks;
     }
 
     public async Task<(Core.Models.Task task, IReadOnlyList<TaskAssignee> assignees)> GetTask(
-        Guid taskId, CancellationToken ct = default)
+        Guid groupId, Guid taskId, CancellationToken ct = default)
     {
         var taskEntity = await _dbContext.Tasks
             .AsNoTracking()
-            .FirstAsync(t => t.Id == taskId, ct);
-        
+            .FirstAsync(t => t.Id == taskId && t.GroupId == groupId, ct);
+
         var subtaskEntities = await _dbContext.Subtasks
             .AsNoTracking()
             .Where(ste => ste.TaskId == taskId)
             .ToListAsync(ct);
-        
+
         var taskAssigneeEntities = await _dbContext.TaskAssignees
             .AsNoTracking()
             .Where(tae => tae.TaskId == taskId)
             .Include(tae => tae.User)
             .ToListAsync(ct);
-        
+
         var subtasks = subtaskEntities
             .Select(ste => Subtask.Reconstitute(
                 ste.Id,
@@ -112,14 +113,15 @@ public class TaskRepository : ITaskRepository
         return (task, taskAssignees);
     }
 
-    public async Task<(List<Subtask> subtasks, Dictionary<Guid, DateTime> dateTimes)> GetSubTasks(        
+    public async Task<(List<Subtask> subtasks, Dictionary<Guid, DateTime> dateTimes)> GetSubTasks(
+        Guid groupId,
         Status? status,
         bool? isOverdue,
         Guid? assigneeId,
         Guid? taskId,
         CancellationToken ct = default)
     {
-        var query = _dbContext.Subtasks.AsNoTracking().AsQueryable();
+        var query = _dbContext.Subtasks.AsNoTracking().Where(st => st.Task.GroupId == groupId);
 
         if (status.HasValue)
             query = query.Where(st => st.Status == status.Value);
@@ -131,10 +133,10 @@ public class TaskRepository : ITaskRepository
             query = query.Where(st => st.Task.TaskAssignees.Any(ta => ta.UserId == assigneeId.Value));
         if(taskId.HasValue)
             query = query.Where(st => st.TaskId == taskId.Value);
-        
+
         var subtaskEntities = await
             query.Include(st => st.Task).ToListAsync(ct);
-        
+
         var subtasks = subtaskEntities
             .Select(se => Subtask.Reconstitute(
                 se.Id,
@@ -142,7 +144,7 @@ public class TaskRepository : ITaskRepository
                 se.Status,
                 se.TaskId))
             .ToList();
-        
+
         var dateTimes = new Dictionary<Guid, DateTime>();
         foreach (var stEntity in subtaskEntities)
         {
@@ -152,7 +154,7 @@ public class TaskRepository : ITaskRepository
         return (subtasks, dateTimes);
     }
 
-    public async Task CreateTask(Core.Models.Task task, CancellationToken ct = default)
+    public async Task CreateTask(Guid groupId, Core.Models.Task task, CancellationToken ct = default)
     {
         var taskEntity = new TaskEntity()
         {
@@ -162,11 +164,12 @@ public class TaskRepository : ITaskRepository
             DueDate = task.DueDate,
             CreatedAt = task.CreatedAt,
             CreatedBy = task.CreatedBy,
+            GroupId = groupId,
             Status = task.Status,
             RecreatedFromTaskId = null,
             SubtaskEntities = new List<SubtaskEntity>()
         };
-        
+
         await _dbContext.Tasks.AddAsync(taskEntity, ct);
         await _dbContext.SaveChangesAsync(ct);
     }
@@ -174,7 +177,7 @@ public class TaskRepository : ITaskRepository
     public async Task ReplaceTaskAssignees(Guid taskId, List<TaskAssignee> assignees, CancellationToken ct = default)
     {
         var strategy = _dbContext.Database.CreateExecutionStrategy();
-        
+
         await strategy.ExecuteAsync(async () =>
         {
             await using var transaction = await _dbContext.Database.BeginTransactionAsync(ct);
@@ -207,7 +210,7 @@ public class TaskRepository : ITaskRepository
             SubtaskId = subtaskId,
             UserId = a.UserId,
         });
-        
+
         await _dbContext.SubtaskAssignees.AddRangeAsync(entities, ct);
         await _dbContext.SaveChangesAsync(ct);
     }
@@ -221,7 +224,7 @@ public class TaskRepository : ITaskRepository
             Status = subtask.Status,
             TaskId = taskId,
         };
-        
+
         await _dbContext.Subtasks.AddAsync(subtaskEntity, ct);
         await _dbContext.SaveChangesAsync(ct);
     }
@@ -274,7 +277,7 @@ public class TaskRepository : ITaskRepository
                 ct);
     }
 
-    public async Task RecreateTask(Core.Models.Task task, 
+    public async Task RecreateTask(Guid groupId, Core.Models.Task task,
          List<Guid> assigneeIds,
         CancellationToken ct = default)
     {
@@ -293,9 +296,10 @@ public class TaskRepository : ITaskRepository
                 CreatedAt = task.CreatedAt,
                 Status = task.Status,
                 CreatedBy = task.CreatedBy,
+                GroupId = groupId,
                 RecreatedFromTaskId = task.RecreatedFromTaskId
             };
-            
+
             await _dbContext.Tasks.AddAsync(newTaskEntity, ct);
 
             var assigneeEntities = assigneeIds.Select(userId => new TaskAssigneeEntity()
@@ -303,7 +307,7 @@ public class TaskRepository : ITaskRepository
                 TaskId = task.Id,
                 UserId = userId
             });
-            
+
             await _dbContext.TaskAssignees.AddRangeAsync(assigneeEntities, ct);
 
             await _dbContext.SaveChangesAsync(ct);
@@ -311,20 +315,14 @@ public class TaskRepository : ITaskRepository
         });
     }
 
-    public async Task<bool> DoesTaskExist(Guid taskId, CancellationToken ct = default)
+    public async Task<bool> DoesTaskExist(Guid groupId, Guid taskId, CancellationToken ct = default)
     {
-        var task =  await _dbContext.Tasks.FirstOrDefaultAsync(t => t.Id == taskId, ct);
-
-        return task != null;
+        return await _dbContext.Tasks.AnyAsync(t => t.Id == taskId && t.GroupId == groupId, ct);
     }
 
-    public async Task<bool> DoesSubtaskExist(Guid subtaskId, CancellationToken ct = default)
+    public async Task<bool> DoesSubtaskExist(Guid groupId, Guid subtaskId, CancellationToken ct = default)
     {
-        var subtask = await _dbContext.Subtasks.FirstOrDefaultAsync(s => s.Id == subtaskId, ct);
-        
-        return subtask != null;
-        
-        // Or return await _dbContext.Subtasks.AnyAsync(s => s.Id == subtaskId, ct);
+        return await _dbContext.Subtasks.AnyAsync(s => s.Id == subtaskId && s.Task.GroupId == groupId, ct);
     }
 
     public async Task DeleteTask(Guid taskId, CancellationToken ct = default)

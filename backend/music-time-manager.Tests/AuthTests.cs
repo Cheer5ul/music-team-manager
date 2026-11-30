@@ -62,7 +62,7 @@ public class AuthTests(ApiFactory factory)
     [Fact]
     public async Task Protected_endpoint_without_session_returns_unauthorized()
     {
-        var response = await factory.CreateApiClient().GetAsync("/tasks");
+        var response = await factory.CreateApiClient().GetAsync("/groups");
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
