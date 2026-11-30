@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using System.Diagnostics;
 using System.Security.Claims;
 using System.Text.Json.Serialization;
@@ -243,6 +244,12 @@ using (var scope = app.Services.CreateScope())
             if (!await userRepository.PromoteToSiteAdmin(adminUsername, CancellationToken.None))
                 logger.LogWarning("Admin user {Username} not promoted: no account or several accounts with this name", adminUsername);
         }
+
+        var movedTasks = await LegacyGroupMigration.RunAsync(dbContext, adminUsername);
+        if (movedTasks > 0)
+            logger.LogInformation("Moved {Count} legacy tasks into group {Group}", movedTasks, LegacyGroupMigration.DefaultGroupName);
+        else if (await dbContext.Tasks.AnyAsync(t => t.GroupId == null))
+            logger.LogWarning("Tasks without a group stay hidden until Admin:Username points to the site admin");
     }
     catch (Exception ex)
     {
