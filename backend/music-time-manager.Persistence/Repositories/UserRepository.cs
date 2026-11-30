@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using music_time_manager.Core.Models;
 using music_time_manager.Persistence.Entities;
 using Task = System.Threading.Tasks.Task;
@@ -137,6 +137,9 @@ public class UserRepository : IUserRepository
 
     public async Task<bool> PromoteToSiteAdmin(string username, CancellationToken ct)
     {
+        // Ambiguous name (legacy duplicates): promote nobody rather than the wrong account.
+        if (await _dbContext.Users.CountAsync(u => u.UserName == username, ct) != 1) return false;
+
         var updated = await _dbContext.Users.Where(u => u.UserName == username)
             .ExecuteUpdateAsync(s => s
                 .SetProperty(u => u.IsSiteAdmin, true)

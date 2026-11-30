@@ -79,6 +79,7 @@ builder.Services.AddPersistence(builder.Configuration);
 builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<ITaskService, TaskService>();
 builder.Services.AddScoped<ISubtaskService, SubtaskService>();
+builder.Services.AddScoped<IGroupService, GroupService>();
 
 // Handlers
 builder.Services.AddScoped<IFailureHandler, FailureHandler>();
@@ -175,6 +176,17 @@ builder.Services.AddRateLimiter(options =>
             });
     }));
     
+    // Invite codes must not be brute-forced: few attempts per user.
+    options.AddPolicy("join", httpContext => !rateLimitingEnabled
+        ? RateLimitPartition.GetNoLimiter("disabled")
+        : RateLimitPartition.GetFixedWindowLimiter(
+            httpContext.User.FindFirstValue("userId") ?? "anonymous",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 10,
+                Window = TimeSpan.FromMinutes(10)
+            }));
+
     options.AddPolicy("auth", httpContext => !rateLimitingEnabled
         ? RateLimitPartition.GetNoLimiter("disabled")
         : RateLimitPartition.GetFixedWindowLimiter(
@@ -229,7 +241,7 @@ using (var scope = app.Services.CreateScope())
         {
             var userRepository = serviceProvider.GetRequiredService<IUserRepository>();
             if (!await userRepository.PromoteToSiteAdmin(adminUsername, CancellationToken.None))
-                logger.LogWarning("Admin user {Username} not found: register it and restart", adminUsername);
+                logger.LogWarning("Admin user {Username} not promoted: no account or several accounts with this name", adminUsername);
         }
     }
     catch (Exception ex)

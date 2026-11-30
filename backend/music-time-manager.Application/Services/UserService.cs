@@ -110,6 +110,9 @@ public class UserService : IUserService
         
         var doesUserExist = await _userRepository.GetById(id, ct);
         if (doesUserExist is null) return Result.Failures([UserErrors.DoesNotExist(id)]);
+
+        var nameOwner = await _userRepository.GetByUsername(newUsername, ct);
+        if (nameOwner is not null && nameOwner.Id != id) return Result.Failures([UserErrors.NameAlreadyUsed(newUsername)]);
         
         await _userRepository.UpdateUsername(id, newUsername, ct);
         return Result.Success;

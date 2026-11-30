@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using music_time_manager.Persistence.Configurations;
 using music_time_manager.Persistence.Entities;
 
@@ -17,6 +17,9 @@ public class MusicTimeManagerDbContext : DbContext
     public DbSet<SubtaskAssigneeEntity> SubtaskAssignees { get; set; }
     public DbSet<TelegramLinkEntity> TelegramLinks { get; set; }
     public DbSet<TelegramLinkTokenEntity> TelegramLinkTokens { get; set; }
+    public DbSet<GroupEntity> Groups { get; set; }
+    public DbSet<GroupMemberEntity> GroupMembers { get; set; }
+    public DbSet<InviteCodeEntity> InviteCodes { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -27,6 +30,9 @@ public class MusicTimeManagerDbContext : DbContext
         modelBuilder.ApplyConfiguration(new SubtaskAssigneeEntityConfiguration());
         modelBuilder.ApplyConfiguration(new TelegramLinkEntityConfiguration());
         modelBuilder.ApplyConfiguration(new TelegramLinkTokenEntityConfiguration());
+        modelBuilder.ApplyConfiguration(new GroupEntityConfiguration());
+        modelBuilder.ApplyConfiguration(new GroupMemberEntityConfiguration());
+        modelBuilder.ApplyConfiguration(new InviteCodeEntityConfiguration());
         
         base.OnModelCreating(modelBuilder);
     }

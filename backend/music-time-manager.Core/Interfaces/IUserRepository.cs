@@ -1,4 +1,4 @@
-﻿using music_time_manager.Core.Models;
+using music_time_manager.Core.Models;
 using Task = System.Threading.Tasks.Task;
 
 namespace music_time_manager.Persistence.Repositories;
@@ -16,6 +16,6 @@ public interface IUserRepository
     Task<List<User>> GetByStatus(UserStatus? status, CancellationToken ct);
     Task<List<Guid>> GetSiteAdminIds(CancellationToken ct);
     Task UpdateStatus(Guid id, UserStatus status, CancellationToken ct);
-    /// <summary>Makes the user a site admin and approves them. False if no such user.</summary>
+    /// <summary>Makes the user a site admin and approves them. False unless exactly one user has this name.</summary>
     Task<bool> PromoteToSiteAdmin(string username, CancellationToken ct);
 }
