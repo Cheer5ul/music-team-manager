@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Security.Claims;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
@@ -80,6 +80,9 @@ builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
 builder.Services.AddTelegramService(builder.Configuration);
 
+// Tests disable limits: many requests come from one client.
+var rateLimitingEnabled = builder.Configuration.GetValue("RateLimiting:Enabled", true);
+
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -105,6 +108,8 @@ builder.Services.AddRateLimiter(options =>
     
     options.AddPolicy("per-user", (httpContext =>
     {
+        if (!rateLimitingEnabled) return RateLimitPartition.GetNoLimiter("disabled");
+
         string? userId = httpContext.User.FindFirstValue("userId");
 
         if (!string.IsNullOrWhiteSpace(userId))
@@ -130,6 +135,8 @@ builder.Services.AddRateLimiter(options =>
     
     options.AddPolicy("get-stats", (httpContext =>
     {
+        if (!rateLimitingEnabled) return RateLimitPartition.GetNoLimiter("disabled");
+
         string? userId = httpContext.User.FindFirstValue("userId");
 
         if (!string.IsNullOrWhiteSpace(userId))
@@ -153,8 +160,9 @@ builder.Services.AddRateLimiter(options =>
             });
     }));
     
-    options.AddPolicy("auth", httpContext =>
-        RateLimitPartition.GetFixedWindowLimiter(
+    options.AddPolicy("auth", httpContext => !rateLimitingEnabled
+        ? RateLimitPartition.GetNoLimiter("disabled")
+        : RateLimitPartition.GetFixedWindowLimiter(
             httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
             _ => new FixedWindowRateLimiterOptions
             {
@@ -237,3 +245,6 @@ app.MapControllers();
 
 
 app.Run();
+
+// Exposes Program to WebApplicationFactory in tests.
+public partial class Program;
