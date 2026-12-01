@@ -1,0 +1,199 @@
+import { type ReactNode, useState } from "react";
+import { Link } from "react-router-dom";
+import { useTranslation } from "react-i18next";
+import { AnimatePresence, motion } from "framer-motion";
+import { Check, Clock3, ListTree, RotateCcw } from "lucide-react";
+import { AvatarGroup, Card } from "./components";
+import { GroupProvider, useMembersQuery, useTaskStatusMutation } from "./api/hooks";
+import { cn, colorFor, dueLabel } from "./lib";
+import type { Task, TaskStatus } from "./types";
+import { RecreateTaskModal } from "./task-modals";
+import { TaskDetailsModal } from "./task-details";
+
+export const statusKey: Record<TaskStatus, string> = {
+  ToDo: "status.todo",
+  InProgress: "status.inProgress",
+  Done: "status.done",
+};
+
+export function StatusPill({ task }: { task: Task }) {
+  const { t } = useTranslation();
+  const tone = task.isOverdue
+    ? "bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300"
+    : task.status === "Done"
+      ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
+      : task.status === "InProgress"
+        ? "bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300"
+        : "bg-stone-100 text-stone-600 dark:bg-neutral-800 dark:text-neutral-300";
+  return (
+    <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium", tone)}>
+      <span className="h-1.5 w-1.5 rounded-full bg-current" />
+      {task.isOverdue ? t("common.overdue") : t(statusKey[task.status])}
+    </span>
+  );
+}
+
+type RowProps = {
+  task: Task;
+  showProject?: boolean;
+  onOpen: (task: Task) => void;
+  onRecreate: (task: Task) => void;
+};
+
+function TaskRowInner({ task, showProject, onOpen, onRecreate }: RowProps) {
+  const { t } = useTranslation();
+  const mutation = useTaskStatusMutation();
+  const members = useMembersQuery();
+  const done = task.status === "Done";
+  const subtasks = task.subtasks ?? [];
+  const completed = subtasks.filter((s) => s.status === "Done").length;
+  // Task lists carry names only; photos come from the project's member list.
+  const assignees = (task.assignees ?? []).map((a) => ({
+    ...a,
+    avatarVersion: members.data?.find((m) => m.userId === a.id)?.avatarVersion,
+  }));
+  const next: TaskStatus | null = task.status === "ToDo" ? "InProgress" : task.status === "InProgress" ? "Done" : null;
+
+  return (
+    <motion.div layout initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.98 }} transition={{ duration: 0.18 }}>
+      <Card
+        role="button"
+        tabIndex={0}
+        onClick={() => onOpen(task)}
+        onKeyDown={(e) => e.key === "Enter" && onOpen(task)}
+        className="group flex cursor-pointer items-start gap-3 px-4 py-3.5 transition hover:-translate-y-px hover:border-stone-300 hover:shadow-md dark:hover:border-neutral-700"
+      >
+        <button
+          aria-label={done ? t("status.done") : t("status.complete")}
+          title={done ? t("status.done") : t("status.complete")}
+          disabled={mutation.isPending || done}
+          onClick={(e) => {
+            e.stopPropagation();
+            mutation.mutate({ id: task.id, status: "Done" });
+          }}
+          className={cn(
+            "mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full border-2 transition",
+            done
+              ? "border-emerald-500 bg-emerald-500 text-white"
+              : "border-stone-300 text-transparent hover:border-emerald-500 hover:text-emerald-500 dark:border-neutral-600",
+          )}
+        >
+          <Check size={12} strokeWidth={3} />
+        </button>
+
+        <div className="min-w-0 flex-1">
+          <p className={cn("break-words font-medium leading-snug", done && "text-stone-400 line-through dark:text-neutral-500")}>
+            {task.title ?? t("task.noTitle")}
+          </p>
+          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-stone-500 dark:text-neutral-400">
+            <StatusPill task={task} />
+            <span className={cn("inline-flex items-center gap-1", task.isOverdue && "text-red-600 dark:text-red-400")}>
+              <Clock3 size={13} /> {dueLabel(task.dueDate)}
+            </span>
+            {subtasks.length > 0 && (
+              <span className="inline-flex items-center gap-1">
+                <ListTree size={13} /> {completed}/{subtasks.length}
+              </span>
+            )}
+            {showProject && task.groupId && task.groupName && (
+              <Link
+                to={`/p/${task.groupId}`}
+                onClick={(e) => e.stopPropagation()}
+                className="inline-flex items-center gap-1.5 rounded-full bg-stone-100 px-2 py-0.5 font-medium text-stone-600 hover:bg-stone-200 dark:bg-neutral-800 dark:text-neutral-300"
+              >
+                <span className="h-2 w-2 rounded-full" style={{ background: colorFor(task.groupId) }} />
+                {task.groupName}
+              </Link>
+            )}
+          </div>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-2">
+          <AvatarGroup users={assignees} max={3} />
+          {task.isOverdue ? (
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                onRecreate(task);
+              }}
+              className="hidden items-center gap-1 rounded-lg border border-stone-200 px-2.5 py-1 text-xs font-medium text-stone-700 transition hover:bg-stone-100 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800 sm:inline-flex"
+            >
+              <RotateCcw size={12} /> {t("status.recreate")}
+            </button>
+          ) : (
+            next && (
+              <button
+                disabled={mutation.isPending}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  mutation.mutate({ id: task.id, status: next });
+                }}
+                className="hidden rounded-lg border border-stone-200 px-2.5 py-1 text-xs font-medium text-stone-700 opacity-0 transition hover:bg-stone-100 group-hover:opacity-100 disabled:opacity-50 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800 sm:inline-flex"
+              >
+                {next === "InProgress" ? t("status.start") : t("status.complete")}
+              </button>
+            )
+          )}
+        </div>
+      </Card>
+    </motion.div>
+  );
+}
+
+/** A task row; cross-project rows bring their own project context. */
+export function TaskRow(props: RowProps) {
+  return props.task.groupId ? (
+    <GroupProvider value={props.task.groupId}>
+      <TaskRowInner {...props} />
+    </GroupProvider>
+  ) : (
+    <TaskRowInner {...props} />
+  );
+}
+
+export function TaskSection({
+  title,
+  icon,
+  tasks,
+  tone,
+  ...row
+}: Omit<RowProps, "task"> & { title: string; icon?: ReactNode; tasks: Task[]; tone?: "red" }) {
+  if (!tasks.length) return null;
+  return (
+    <section>
+      <div className="mb-2.5 flex items-center gap-2 px-1">
+        {icon}
+        <h2 className={cn("text-sm font-semibold", tone === "red" ? "text-red-600 dark:text-red-400" : "text-stone-700 dark:text-neutral-300")}>
+          {title}
+        </h2>
+        <span className="rounded-full bg-stone-200/80 px-2 py-0.5 text-xs text-stone-500 dark:bg-neutral-800 dark:text-neutral-400">
+          {tasks.length}
+        </span>
+      </div>
+      <div className="space-y-2">
+        <AnimatePresence initial={false}>
+          {tasks.map((task) => (
+            <TaskRow key={task.id} task={task} {...row} />
+          ))}
+        </AnimatePresence>
+      </div>
+    </section>
+  );
+}
+
+/** Details and recreate dialogs, each opened in the task's own project. */
+export function useTaskDialogs() {
+  const [detail, setDetail] = useState<Task | null>(null);
+  const [recreate, setRecreate] = useState<Task | null>(null);
+  const dialogs = (
+    <>
+      <GroupProvider value={recreate?.groupId ?? null}>
+        <RecreateTaskModal task={recreate} onClose={() => setRecreate(null)} />
+      </GroupProvider>
+      <GroupProvider value={detail?.groupId ?? null}>
+        <TaskDetailsModal taskId={detail?.id ?? null} onClose={() => setDetail(null)} />
+      </GroupProvider>
+    </>
+  );
+  return { open: setDetail, recreate: setRecreate, dialogs };
+}

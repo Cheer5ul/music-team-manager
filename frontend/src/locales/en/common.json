@@ -5,7 +5,11 @@
     "tasks": "All tasks",
     "team": "Team",
     "admin": "Sign-ups",
-    "settings": "Settings"
+    "settings": "Settings",
+    "myTasks": "My tasks",
+    "calendar": "Calendar",
+    "projects": "Projects",
+    "menu": "Menu"
   },
   "theme": {
     "toLight": "Use light theme",
@@ -54,14 +58,20 @@
     "no": "No",
     "disconnect": "Disconnect",
     "linkFailed": "The server did not return a Telegram registration link.",
-    "linkAlreadyCreated": "A Telegram registration link already exists. Press Yes to open it."
+    "linkAlreadyCreated": "A Telegram registration link already exists. Press Yes to open it.",
+    "text": "The bot messages you when you are assigned to a task.",
+    "on": "Connected",
+    "off": "Not connected",
+    "connectButton": "Connect Telegram",
+    "disconnected": "Notifications turned off",
+    "checkAgain": "I connected it, check"
   },
   "status": {
     "todo": "To do",
     "inProgress": "In progress",
     "done": "Done",
     "start": "Start working",
-    "complete": "Complete",
+    "complete": "Done",
     "recreate": "Recreate"
   },
   "auth": {
@@ -100,9 +110,13 @@
     "all": "All",
     "active": "Active",
     "overdue": "Overdue",
-    "done": "Completed",
+    "done": "Done",
     "list": "Tasks",
-    "empty": "There are no tasks in this category yet."
+    "empty": "There are no tasks in this category yet.",
+    "empty_active": "No active tasks. Great job!",
+    "empty_overdue": "Nothing overdue 👌",
+    "empty_done": "Nothing done yet.",
+    "empty_all": "No tasks."
   },
   "team": {
     "title": "Team",
@@ -113,7 +127,7 @@
     "missed": "overdue",
     "calculatingLoad": "calculating workload...",
     "calculatingStats": "calculating statistics...",
-    "inviteTitle": "Invite to the group",
+    "inviteTitle": "Invite to the project",
     "inviteText": "Create a code and send it to a friend. It is valid for 7 days and copied right away.",
     "newCode": "New code",
     "oneTime": "Single use",
@@ -133,12 +147,12 @@
     "done": "done",
     "leave": "Leave",
     "remove": "Remove",
-    "leaveConfirm": "You will be unassigned from its tasks. You can only come back with a new code.",
-    "removeConfirm": "They will be unassigned from the group's tasks and need a new code to come back.",
-    "askOwner": "To invite someone, ask the group owner for a code.",
+    "leaveConfirm": "You will be unassigned from its tasks and need a new code to come back.",
+    "removeConfirm": "They will be unassigned from its tasks and need a new code to come back.",
+    "askOwner": "To invite someone, ask the project owner for a code.",
     "copyFailed": "Code {{code}} created. Copy it manually: the browser blocked the clipboard.",
     "leaveTitle": "Leave \"{{group}}\"?",
-    "removeTitle": "Remove {{name}} from the group?"
+    "removeTitle": "Remove {{name}} from the project?"
   },
   "task": {
     "new": "New task",
@@ -156,7 +170,13 @@
     "deleteSubtask": "Delete subtask",
     "deleteSubtaskConfirm": "Delete the subtask?",
     "deleteTaskConfirm": "Delete the task with its subtasks?",
-    "taskCreateMissingId": "Task was created, but the server did not return its ID for assigning assignees."
+    "taskCreateMissingId": "Task was created, but the server did not return its ID for assigning assignees.",
+    "created": "Task created",
+    "create": "Create task",
+    "titlePlaceholder": "What needs to be done?",
+    "descriptionPlaceholder": "Details, links, notes (optional)",
+    "needProject": "Create a project or join one with a code first.",
+    "project": "Project"
   },
   "errors": {
     "load": "Loading failed. Please refresh the page.",
@@ -166,11 +186,11 @@
     "rateLimitRetry": "Too many requests. Try again in {{count}} seconds."
   },
   "groups": {
-    "notFound": "This group is not available. You may have been removed from it.",
+    "notFound": "This project is not available. You may have been removed from it.",
     "choose": "Choose a group",
     "members_one": "{{count}} member",
     "members_other": "{{count}} members",
-    "create": "Create group",
+    "create": "New project",
     "joinByCode": "Join with a code",
     "switch": "Switch group"
   },
@@ -185,21 +205,21 @@
     "text": "An admin rejected the sign-up or blocked the account. If this is a mistake, contact them."
   },
   "welcome": {
-    "back": "Back to my groups",
+    "back": "Back",
     "title": "Welcome, {{name}}!",
-    "titleMore": "New group",
-    "subtitle": "A group is your space: an artist, a team or a label. Only its members see the tasks and releases inside.",
-    "createTitle": "Create your group",
-    "createText": "You become the owner and can invite others with a code.",
-    "nameLabel": "Group name",
+    "titleMore": "New project",
+    "subtitle": "A project is your space: a track, an album, an artist or a team. Only its members see the tasks inside.",
+    "createTitle": "Create a project",
+    "createText": "You become the owner and invite others with a code.",
+    "nameLabel": "Project name",
     "namePlaceholder": "e.g. Night Shift",
-    "createButton": "Create group",
+    "createButton": "Create project",
     "joinTitle": "I have a code",
-    "joinText": "Ask the group owner for an invite code and enter it here.",
+    "joinText": "Ask the project owner for an invite code and enter it here.",
     "codeLabel": "Invite code",
     "joinButton": "Join",
-    "hint": "You can be in several groups and switch between them in the left menu.",
-    "created": "Group \"{{name}}\" created. Invite your team!",
+    "hint": "You can be in several projects; all of them are in the left menu.",
+    "created": "Project \"{{name}}\" created. Invite your team!",
     "joined": "You joined \"{{name}}\""
   },
   "admin": {
@@ -240,19 +260,80 @@
     "title": "Group settings",
     "description": "Everything about \"{{group}}\"",
     "nameTitle": "Name",
-    "nameText": "This is how all members see the group.",
+    "nameText": "This is how all members see the project.",
     "nameOwnerOnly": "Only the owner can change the name.",
     "saved": "Saved",
     "inviteTitle": "Invites",
     "inviteText": "Invite codes and members are on the Team page.",
     "toTeam": "Open Team",
-    "dangerTitle": "Delete group",
-    "deleteText": "The group is deleted with all its tasks. This cannot be undone.",
-    "deleteButton": "Delete group",
+    "dangerTitle": "Delete project",
+    "deleteText": "The project is deleted with all its tasks. This cannot be undone.",
+    "deleteButton": "Delete project",
     "deleteTitle": "Delete \"{{group}}\" forever?",
-    "deleteConfirm": "All tasks, subtasks and members of the group will be removed for good.",
-    "deleted": "Group \"{{group}}\" deleted",
-    "leaveTitle": "Leave group",
-    "leaveText": "You will stop seeing the group's tasks. You can come back with a new code."
+    "deleteConfirm": "All tasks, subtasks and members of the project will be removed for good.",
+    "deleted": "Project \"{{group}}\" deleted",
+    "leaveTitle": "Leave project",
+    "leaveText": "You will stop seeing the project's tasks. You can come back with a new code."
+  },
+  "account": {
+    "settings": "Account settings",
+    "darkMode": "Dark mode",
+    "language": "Language",
+    "admin": "Administrator",
+    "profile": "My profile",
+    "title": "Account settings",
+    "subtitle": "Profile, appearance and notifications, across all projects.",
+    "profileTitle": "Profile",
+    "profileText": "Members of your projects see your photo and username.",
+    "changePhoto": "Change photo",
+    "removePhoto": "Remove photo",
+    "avatarSaved": "Photo updated",
+    "notImage": "Please pick an image: JPG, PNG or WebP.",
+    "passwordTitle": "Password",
+    "passwordText": "At least 8 characters.",
+    "currentPassword": "Current password",
+    "newPassword": "New password",
+    "changePassword": "Change password",
+    "passwordChanged": "Password changed",
+    "appearanceTitle": "Appearance",
+    "theme": "Theme",
+    "light": "Light",
+    "dark": "Dark"
+  },
+  "project": {
+    "youOwn": "you own it",
+    "youMember": "you are a member",
+    "invite": "Invite",
+    "sections": "Project sections",
+    "tasks": "Tasks",
+    "members": "Members",
+    "settings": "Settings",
+    "emptyTitle": "No tasks in this project yet",
+    "emptyText": "Create the first one, e.g. \"Record vocals\" or \"Send the track to mastering\"."
+  },
+  "home": {
+    "night": "Good night, {{name}}",
+    "morning": "Good morning, {{name}}",
+    "day": "Good afternoon, {{name}}",
+    "evening": "Good evening, {{name}}",
+    "onlyMine": "Mine",
+    "allProjects": "All projects",
+    "inProgress": "in progress",
+    "dueToday": "due today",
+    "overdue": "Overdue",
+    "today": "Today",
+    "week": "Next 7 days",
+    "later": "Later",
+    "emptyMineTitle": "Nothing on your plate",
+    "emptyMineText": "When you are assigned to a task in any project, it shows up here.",
+    "emptyAllTitle": "All projects are empty",
+    "emptyAllText": "Create a task in one of your projects."
+  },
+  "calendar": {
+    "prev": "Previous month",
+    "next": "Next month",
+    "today": "Today",
+    "more_one": "{{count}} more",
+    "more_other": "{{count}} more"
   }
 }

@@ -34,5 +34,6 @@
   "Group.InviteNotFound": "Invite code not found.",
   "Group.InvalidInviteSettings": "Invalid invite settings.",
   "Request.MissingCsrfHeader": "The request was blocked for security reasons. Reload the page.",
-  "User.CannotChangeAdminStatus": "A site admin cannot be rejected or blocked."
+  "User.CannotChangeAdminStatus": "A site admin cannot be rejected or blocked.",
+  "User.InvalidAvatar": "The photo must be a JPG, PNG or WebP up to 512 KB."
 }

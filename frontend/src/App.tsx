@@ -1,12 +1,13 @@
-import { useEffect } from "react";
 import { Navigate, Outlet, Route, Routes, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { toast } from "sonner";
-import { AppShell, ThemeInitializer, ThemeToaster } from "./components";
-import { LoginPage, RegisterPage, TasksPage, TodayPage } from "./pages";
-import { AdminPage, BlockedScreen, OfflineScreen, PendingScreen, SettingsPage, TeamPage, WelcomePage } from "./group-pages";
-import { CreateTaskModal } from "./task-modals";
-import { isUnauthorized, lastGroup, rememberGroup, useGroupsQuery, useMeQuery } from "./api/hooks";
+import { ThemeInitializer, ThemeToaster } from "./components";
+import { AppShell } from "./shell";
+import { LoginPage, RegisterPage } from "./pages";
+import { AdminPage, BlockedScreen, OfflineScreen, PendingScreen, WelcomePage } from "./group-pages";
+import { ProjectLayout, ProjectMembersPage, ProjectSettingsPage, ProjectTasksPage } from "./project-pages";
+import { CalendarPage, MyTasksPage } from "./home-pages";
+import { AccountPage } from "./account-page";
+import { isUnauthorized, useGroupsQuery, useMeQuery } from "./api/hooks";
 
 function Loading() {
   const { t } = useTranslation();
@@ -37,37 +38,17 @@ function PublicRoute({ children }: { children: React.ReactNode }) {
   return session.data ? <Navigate to="/" replace /> : <>{children}</>;
 }
 
-/** "/" opens the last group, the first group, or onboarding when there is none. */
+/** Home is "my tasks"; without any project, onboarding comes first. */
 function HomeRedirect() {
   const groups = useGroupsQuery();
   if (groups.isPending) return <Loading />;
-  const list = groups.data ?? [];
-  if (!list.length) return <Navigate to="/welcome" replace />;
-  const target = list.find((g) => g.id === lastGroup()) ?? list[0];
-  return <Navigate to={`/g/${target.id}/today`} replace />;
+  return <Navigate to={groups.data?.length ? "/tasks" : "/welcome"} replace />;
 }
 
-function GroupGuard() {
-  const { t } = useTranslation();
+/** Old /g/:id/... links keep working. */
+function LegacyGroupRedirect() {
   const { groupId } = useParams();
-  const groups = useGroupsQuery();
-  const known = groups.data?.some((g) => g.id === groupId);
-
-  useEffect(() => {
-    if (known && groupId) rememberGroup(groupId);
-  }, [known, groupId]);
-  useEffect(() => {
-    if (groups.isSuccess && !known) toast.error(t("groups.notFound"));
-  }, [groups.isSuccess, known, t]);
-
-  if (groups.isPending) return <Loading />;
-  if (!known) return <Navigate to="/" replace />;
-  return (
-    <>
-      <Outlet />
-      <CreateTaskModal />
-    </>
-  );
+  return <Navigate to={`/p/${groupId}`} replace />;
 }
 
 export function App() {
@@ -81,14 +62,16 @@ export function App() {
         <Route element={<SessionGate />}>
           <Route index element={<HomeRedirect />} />
           <Route path="/welcome" element={<WelcomePage />} />
+          <Route path="/g/:groupId/*" element={<LegacyGroupRedirect />} />
           <Route element={<AppShell />}>
+            <Route path="/tasks" element={<MyTasksPage />} />
+            <Route path="/calendar" element={<CalendarPage />} />
+            <Route path="/settings" element={<AccountPage />} />
             <Route path="/admin" element={<AdminPage />} />
-            <Route path="/g/:groupId" element={<GroupGuard />}>
-              <Route index element={<Navigate to="today" replace />} />
-              <Route path="today" element={<TodayPage />} />
-              <Route path="tasks" element={<TasksPage />} />
-              <Route path="team" element={<TeamPage />} />
-              <Route path="settings" element={<SettingsPage />} />
+            <Route path="/p/:groupId" element={<ProjectLayout />}>
+              <Route index element={<ProjectTasksPage />} />
+              <Route path="members" element={<ProjectMembersPage />} />
+              <Route path="settings" element={<ProjectSettingsPage />} />
             </Route>
           </Route>
         </Route>

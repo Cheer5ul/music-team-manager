@@ -405,6 +405,12 @@ export function TaskDetailsModal({
   const query = useTaskQuery(taskId);
   const [editing, setEditing] = useState(editInitially);
   useEffect(() => setEditing(editInitially), [taskId, editInitially]);
+  useEffect(() => {
+    if (!taskId) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [taskId, onClose]);
   const task = query.data;
   const fullDate = (value: string) =>
     new Intl.DateTimeFormat(i18n.language, {
@@ -421,21 +427,28 @@ export function TaskDetailsModal({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 overflow-y-auto bg-stone-950/20 p-4"
+          className="fixed inset-0 z-50 overflow-y-auto bg-stone-950/30 p-4 backdrop-blur-[2px]"
         >
-          <div className="grid min-h-full place-items-center">
-            <Card className="w-full max-w-2xl p-5 shadow-xl">
+          <div className="grid min-h-full place-items-center" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+            <Card className="w-full max-w-2xl p-6 shadow-2xl">
               <div className="flex items-center justify-between gap-3">
                 <h2 className="min-w-0 text-lg font-semibold">
                   {t("task.details")}
                 </h2>
-                <button
-                  aria-label={t("common.close")}
-                  onClick={onClose}
-                  className="shrink-0 rounded p-2 text-stone-500 hover:bg-stone-100"
-                >
-                  <X size={18} />
-                </button>
+                <div className="flex shrink-0 items-center gap-1">
+                  {task && !editing && (
+                    <Button variant="ghost" className="px-2.5 py-1.5" onClick={() => setEditing(true)} icon={<Pencil size={15} />}>
+                      {t("common.edit")}
+                    </Button>
+                  )}
+                  <button
+                    aria-label={t("common.close")}
+                    onClick={onClose}
+                    className="rounded-lg p-2 text-stone-500 hover:bg-stone-100 dark:hover:bg-neutral-800"
+                  >
+                    <X size={18} />
+                  </button>
+                </div>
               </div>
               {query.isPending ? (
                 <p className="py-10 text-center text-sm text-stone-500">

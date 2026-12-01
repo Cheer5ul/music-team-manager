@@ -4,12 +4,17 @@ import { X } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Avatar, Button, Card, Input } from "./components";
 import { getApiErrorMessage } from "./api/client";
+import { useMatch } from "react-router-dom";
+import { toast } from "sonner";
 import {
+  GroupProvider,
+  lastGroup,
   useCreateTaskMutation,
+  useGroupsQuery,
   useRecreateTaskMutation,
   useUsersQuery,
 } from "./api/hooks";
-import { cn } from "./lib";
+import { cn, colorFor } from "./lib";
 import type { Task } from "./types";
 
 function AssigneePicker({
@@ -37,10 +42,10 @@ function AssigneePicker({
             <label
               key={user.id}
               className={cn(
-                "flex cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-1.5 text-sm",
+                "flex cursor-pointer items-center gap-2 rounded-full border py-1 pl-1 pr-3 text-sm transition",
                 value.includes(user.id)
-                  ? "border-stone-900 bg-stone-100"
-                  : "border-stone-200",
+                  ? "border-violet-400 bg-violet-50 dark:border-violet-500 dark:bg-violet-950/50"
+                  : "border-stone-200 hover:border-stone-300 dark:border-neutral-700",
               )}
             >
               <input
@@ -64,38 +69,101 @@ function AssigneePicker({
     </fieldset>
   );
 }
-export function CreateTaskModal() {
+/** Tomorrow 18:00 in the datetime-local format: a sensible default nobody has to type. */
+const defaultDue = () => {
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  d.setHours(18, 0, 0, 0);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
+
+function CreateTaskForm({ onDone }: { onDone: () => void }) {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
   const create = useCreateTaskMutation();
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [dueDate, setDueDate] = useState("");
+  const [dueDate, setDueDate] = useState(defaultDue);
   const [assigneeIds, setAssigneeIds] = useState<string[]>([]);
-  useEffect(() => {
-    const handler = () => setOpen(true);
-    window.addEventListener("open-new-task", handler);
-    return () => window.removeEventListener("open-new-task", handler);
-  }, []);
-  const close = () => setOpen(false);
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     try {
       await create.mutateAsync({
         task: {
-          title,
-          description: description || undefined,
+          title: title.trim(),
+          description: description.trim() || undefined,
           dueDate: new Date(dueDate).toISOString(),
         },
         assigneeIds,
       });
-      setTitle("");
-      setDescription("");
-      setDueDate("");
-      setAssigneeIds([]);
-      close();
+      toast.success(t("task.created"));
+      onDone();
     } catch {}
   };
+  return (
+    <form onSubmit={submit} className="space-y-4">
+      <Input
+        autoFocus
+        value={title}
+        onChange={(e) => setTitle(e.target.value)}
+        placeholder={t("task.titlePlaceholder")}
+        aria-label={t("common.title")}
+        className="border-0 bg-transparent px-0 text-lg font-medium shadow-none focus:border-0 focus:ring-0"
+        maxLength={200}
+        required
+      />
+      <textarea
+        value={description}
+        onChange={(e) => setDescription(e.target.value)}
+        placeholder={t("task.descriptionPlaceholder")}
+        aria-label={t("common.description")}
+        className="focus-ring min-h-20 w-full resize-y rounded-xl border border-stone-200 bg-stone-50/60 px-3 py-2.5 text-sm placeholder:text-stone-400 dark:border-neutral-800 dark:bg-neutral-950"
+        maxLength={2000}
+      />
+      <label className="block text-sm font-medium">
+        {t("common.dueDate")}
+        <Input value={dueDate} onChange={(e) => setDueDate(e.target.value)} className="mt-1.5" type="datetime-local" required />
+      </label>
+      <AssigneePicker value={assigneeIds} onChange={setAssigneeIds} />
+      {create.isError && <p className="text-sm text-red-700">{getApiErrorMessage(create.error)}</p>}
+      <div className="flex justify-end gap-2 pt-1">
+        <Button type="button" variant="secondary" onClick={onDone}>
+          {t("common.cancel")}
+        </Button>
+        <Button disabled={create.isPending || !title.trim()}>
+          {create.isPending ? t("common.creating") : t("task.create")}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+/** Global "new task" dialog: opens in the current project, or lets you pick one. */
+export function CreateTaskModal() {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const routeProject = useMatch("/p/:groupId/*")?.params.groupId;
+  const groups = useGroupsQuery();
+  const [projectId, setProjectId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const handler = () => {
+      const list = groups.data ?? [];
+      const preferred = routeProject ?? lastGroup();
+      setProjectId(list.find((g) => g.id === preferred)?.id ?? list[0]?.id ?? null);
+      setOpen(true);
+    };
+    window.addEventListener("open-new-task", handler);
+    return () => window.removeEventListener("open-new-task", handler);
+  }, [groups.data, routeProject]);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+
+  const close = () => setOpen(false);
   return (
     <AnimatePresence>
       {open && (
@@ -103,68 +171,50 @@ export function CreateTaskModal() {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 grid place-items-center bg-stone-950/20 p-4"
+          className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-stone-950/30 p-4 backdrop-blur-[2px]"
+          onMouseDown={(e) => e.target === e.currentTarget && close()}
         >
-          <Card className="w-full max-w-lg p-5 shadow-xl">
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-semibold">{t("task.new")}</h2>
-              <button
-                aria-label={t("common.close")}
-                onClick={close}
-                className="rounded p-1 text-stone-500 hover:bg-stone-100"
-              >
-                <X size={18} />
-              </button>
-            </div>
-            <form onSubmit={submit} className="mt-5 space-y-4">
-              <label className="block text-sm font-medium">
-                {t("common.title")}
-                <Input
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  className="mt-1.5"
-                  maxLength={200}
-                  required
-                />
-              </label>
-              <label className="block text-sm font-medium">
-                {t("common.description")}{" "}
-                <span className="font-normal text-stone-400">
-                  {t("common.optional")}
-                </span>
-                <textarea
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  className="mt-1.5 min-h-20 w-full rounded-lg border border-stone-300 px-3 py-2.5 text-sm"
-                  maxLength={2000}
-                />
-              </label>
-              <label className="block text-sm font-medium">
-                {t("common.dueDate")}
-                <Input
-                  value={dueDate}
-                  onChange={(e) => setDueDate(e.target.value)}
-                  className="mt-1.5"
-                  type="datetime-local"
-                  required
-                />
-              </label>
-              <AssigneePicker value={assigneeIds} onChange={setAssigneeIds} />
-              {create.isError && (
-                <p className="text-sm text-red-700">
-                  {getApiErrorMessage(create.error)}
-                </p>
-              )}
-              <div className="flex justify-end gap-2">
-                <Button type="button" variant="secondary" onClick={close}>
-                  {t("common.cancel")}
-                </Button>
-                <Button disabled={create.isPending}>
-                  {create.isPending ? t("common.creating") : t("common.create")}
-                </Button>
+          <motion.div initial={{ y: 12, scale: 0.98 }} animate={{ y: 0, scale: 1 }} exit={{ y: 12, scale: 0.98 }} className="w-full max-w-lg">
+            <Card className="p-6 shadow-2xl">
+              <div className="mb-4 flex items-center justify-between gap-3">
+                <h2 className="text-lg font-semibold">{t("task.new")}</h2>
+                <button aria-label={t("common.close")} onClick={close} className="rounded-lg p-1.5 text-stone-500 hover:bg-stone-100 dark:hover:bg-neutral-800">
+                  <X size={18} />
+                </button>
               </div>
-            </form>
-          </Card>
+              {!projectId ? (
+                <p className="text-sm text-stone-500">{t("task.needProject")}</p>
+              ) : (
+                <>
+                  {(groups.data?.length ?? 0) > 1 && (
+                    <div className="mb-4 flex flex-wrap gap-1.5" role="radiogroup" aria-label={t("task.project")}>
+                      {groups.data!.map((g) => (
+                        <button
+                          key={g.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={g.id === projectId}
+                          onClick={() => setProjectId(g.id)}
+                          className={cn(
+                            "inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-xs font-medium transition",
+                            g.id === projectId
+                              ? "border-stone-900 bg-stone-900 text-white dark:border-white dark:bg-white dark:text-stone-900"
+                              : "border-stone-200 text-stone-600 hover:border-stone-300 dark:border-neutral-700 dark:text-neutral-300",
+                          )}
+                        >
+                          <span className="h-2 w-2 rounded-full" style={{ background: colorFor(g.id) }} />
+                          {g.name}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  <GroupProvider value={projectId}>
+                    <CreateTaskForm key={projectId} onDone={close} />
+                  </GroupProvider>
+                </>
+              )}
+            </Card>
+          </motion.div>
         </motion.div>
       )}
     </AnimatePresence>

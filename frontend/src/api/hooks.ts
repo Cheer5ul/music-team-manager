@@ -1,4 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { createContext, useContext } from "react";
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useParams } from "react-router-dom";
 import axios from "axios";
 import { getMe, login, logout, register, type Credentials } from "./auth";
@@ -23,7 +24,7 @@ import {
   updateSubtaskStatus,
   updateSubtaskTitle,
 } from "./subtasks";
-import { getUserStats } from "./users";
+import { getMyTasks, getUserStats, removeAvatar, updatePassword, updateUsername, uploadAvatar } from "./users";
 import {
   createGroup,
   createInvite,
@@ -41,8 +42,16 @@ import {
 import type { AccountStatus, Me, TaskStatus, User } from "../types";
 import i18n from "../i18n";
 
-/** Current group from the URL (/g/:groupId/...). Only valid inside group routes. */
-export const useGroupId = () => useParams<{ groupId: string }>().groupId!;
+// Lets project-scoped hooks work outside a project route (my tasks, calendar).
+const GroupContext = createContext<string | null>(null);
+export const GroupProvider = GroupContext.Provider;
+
+/** Current project: from a GroupProvider, else from the URL (/p/:groupId/...). */
+export function useGroupId() {
+  const fromContext = useContext(GroupContext);
+  const fromRoute = useParams<{ groupId: string }>().groupId;
+  return (fromContext ?? fromRoute)!;
+}
 
 const LAST_GROUP_KEY = "last_group";
 export const rememberGroup = (id: string) => localStorage.setItem(LAST_GROUP_KEY, id);
@@ -54,6 +63,13 @@ export const isUnauthorized = (error: unknown) =>
 const meKey = ["auth", "me"] as const;
 const groupsKey = ["groups"] as const;
 const tasksKey = (g: string) => ["groups", g, "tasks"] as const;
+const myTasksKey = ["me", "tasks"] as const;
+// A task change shows up in the project list and in the cross-project views.
+const invalidateTasks = (queryClient: QueryClient, g: string) =>
+  Promise.all([
+    queryClient.invalidateQueries({ queryKey: tasksKey(g) }),
+    queryClient.invalidateQueries({ queryKey: myTasksKey }),
+  ]);
 const taskKey = (g: string, id: string) => ["groups", g, "tasks", "detail", id] as const;
 const membersKey = (g: string) => ["groups", g, "members"] as const;
 const invitesKey = (g: string) => ["groups", g, "invites"] as const;
@@ -128,7 +144,8 @@ export const useUsersQuery = () => {
   return useQuery({
     queryKey: membersKey(g),
     queryFn: () => getMembers(g),
-    select: (members): User[] => members.map((m) => ({ id: m.userId, username: m.username })),
+    select: (members): User[] =>
+      members.map((m) => ({ id: m.userId, username: m.username, avatarVersion: m.avatarVersion })),
   });
 };
 export function useRemoveMemberMutation() {
@@ -172,6 +189,40 @@ export const useUserStatsQuery = (userId: string) => {
     staleTime: 60_000,
   });
 };
+
+// ---------- account ----------
+export function useUploadAvatarMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (image: Blob) => uploadAvatar(image),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["groups"] }).then(() =>
+      queryClient.invalidateQueries({ queryKey: meKey })),
+  });
+}
+export function useRemoveAvatarMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: removeAvatar,
+    onSuccess: () => Promise.all([
+      queryClient.invalidateQueries({ queryKey: meKey }),
+      queryClient.invalidateQueries({ queryKey: ["groups"] }),
+    ]),
+  });
+}
+export function useUpdateUsernameMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, username }: { id: string; username: string }) => updateUsername(id, username),
+    onSuccess: () => queryClient.invalidateQueries(),
+  });
+}
+export const useUpdatePasswordMutation = () =>
+  useMutation({
+    mutationFn: ({ id, current, next }: { id: string; current: string; next: string }) =>
+      updatePassword(id, current, next),
+  });
+export const useMyTasksQuery = (assignedOnly: boolean) =>
+  useQuery({ queryKey: [...myTasksKey, assignedOnly], queryFn: () => getMyTasks(assignedOnly) });
 
 // ---------- admin ----------
 export const useAdminUsersQuery = (status?: AccountStatus) =>
@@ -231,7 +282,7 @@ export function useCreateTaskMutation() {
         await assignTaskUsers(g, created.id, assigneeIds);
       return created;
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: tasksKey(g) }),
+    onSuccess: () => invalidateTasks(queryClient, g),
   });
 }
 export function useTaskStatusMutation() {
@@ -240,7 +291,7 @@ export function useTaskStatusMutation() {
   return useMutation({
     mutationFn: ({ id, status }: { id: string; status: TaskStatus }) =>
       updateTaskStatus(g, id, status),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: tasksKey(g) }),
+    onSuccess: () => invalidateTasks(queryClient, g),
   });
 }
 export function useRecreateTaskMutation() {
@@ -249,14 +300,14 @@ export function useRecreateTaskMutation() {
   return useMutation({
     mutationFn: ({ id, body }: { id: string; body: RecreateTaskRequest }) =>
       recreateTask(g, id, body),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: tasksKey(g) }),
+    onSuccess: () => invalidateTasks(queryClient, g),
   });
 }
 // Detail keys sit under the list key, so invalidating the list refreshes both.
 function useRefreshTasks() {
   const queryClient = useQueryClient();
   const g = useGroupId();
-  return () => queryClient.invalidateQueries({ queryKey: tasksKey(g) });
+  return () => invalidateTasks(queryClient, g);
 }
 export function useUpdateTaskMutation() {
   const g = useGroupId();

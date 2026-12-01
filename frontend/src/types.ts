@@ -3,6 +3,8 @@ export type TaskStatus = "ToDo" | "InProgress" | "Done";
 export interface User {
   id: string;
   username: string;
+  /** Changes on every upload; null/undefined means no avatar. */
+  avatarVersion?: number | null;
 }
 
 export type AccountStatus = "Pending" | "Approved" | "Rejected" | "Banned";
@@ -27,6 +29,7 @@ export interface GroupMember {
   username: string;
   role: GroupRole;
   joinedAt: string;
+  avatarVersion: number | null;
 }
 
 export interface Invite {
@@ -67,6 +70,9 @@ export interface Task {
   recreatedFromTaskId: string | null;
   assignees: User[] | null;
   subtasks: Subtask[] | null;
+  /** Only in cross-project lists (my tasks, calendar). */
+  groupId?: string | null;
+  groupName?: string | null;
 }
 
 export interface UserStats {
