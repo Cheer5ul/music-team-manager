@@ -11,6 +11,7 @@ public class UserEntity
     public bool IsSiteAdmin { get; set; }
     public DateTime CreatedAt { get; set; }
     public long? AvatarVersion { get; set; }
+    public DateTime? OnboardingDoneAt { get; set; }
     public ICollection<TaskAssigneeEntity> TaskAssignees { get; set; } = new List<TaskAssigneeEntity>();
     public ICollection<SubtaskAssigneeEntity> SubtaskAssignees { get; set; } = new List<SubtaskAssigneeEntity>();
 }

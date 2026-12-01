@@ -141,7 +141,7 @@ public class UserRepository : IUserRepository
     }
 
     private static User ToDomain(UserEntity u) =>
-        User.Reconstitute(u.Id, u.UserName, u.PasswordHash, u.Status, u.IsSiteAdmin, u.CreatedAt, u.AvatarVersion);
+        User.Reconstitute(u.Id, u.UserName, u.PasswordHash, u.Status, u.IsSiteAdmin, u.CreatedAt, u.AvatarVersion, u.OnboardingDoneAt);
 
     public async Task<long> SetAvatar(Guid userId, byte[] data, string contentType, CancellationToken ct)
     {
@@ -160,6 +160,10 @@ public class UserRepository : IUserRepository
         _dbContext.ChangeTracker.Clear();
         return version;
     }
+
+    public async Task SetOnboardingDone(Guid userId, DateTime? doneAt, CancellationToken ct) =>
+        await _dbContext.Users.Where(u => u.Id == userId)
+            .ExecuteUpdateAsync(s => s.SetProperty(u => u.OnboardingDoneAt, doneAt), ct);
 
     public async Task RemoveAvatar(Guid userId, CancellationToken ct)
     {

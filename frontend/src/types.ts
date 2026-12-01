@@ -12,6 +12,8 @@ export type AccountStatus = "Pending" | "Approved" | "Rejected" | "Banned";
 export interface Me extends User {
   status: AccountStatus;
   isSiteAdmin: boolean;
+  /** Null until the intro tour is finished or skipped. */
+  onboardingDoneAt: string | null;
 }
 
 export type GroupRole = "Owner" | "Member";

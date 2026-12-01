@@ -8,7 +8,7 @@ namespace music_time_manager.Tests;
 [Collection(ApiCollection.Name)]
 public class ProfileTests(ApiFactory factory)
 {
-    private record Me(Guid Id, string Username, long? AvatarVersion);
+    private record Me(Guid Id, string Username, long? AvatarVersion, DateTime? OnboardingDoneAt);
     private record Avatar(long AvatarVersion);
     private record MyTask(Guid Id, string Title, Guid GroupId, string GroupName);
     private record GroupTask(Guid Id);
@@ -45,6 +45,20 @@ public class ProfileTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.OK, (await client.DeleteAsync("/users/me/avatar")).StatusCode);
         Assert.Null((await client.GetFromJsonAsync<Me>("/auth/me"))!.AvatarVersion);
         Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync($"/users/{me.Id}/avatar")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Onboarding_flag_is_stored_on_the_account()
+    {
+        var client = await factory.CreateApprovedClient();
+        Assert.Null((await client.GetFromJsonAsync<Me>("/auth/me"))!.OnboardingDoneAt);
+
+        Assert.Equal(HttpStatusCode.OK, (await client.PutAsync("/users/me/onboarding", null)).StatusCode);
+        Assert.NotNull((await client.GetFromJsonAsync<Me>("/auth/me"))!.OnboardingDoneAt);
+
+        // "Show the guide again" in settings.
+        Assert.Equal(HttpStatusCode.OK, (await client.DeleteAsync("/users/me/onboarding")).StatusCode);
+        Assert.Null((await client.GetFromJsonAsync<Me>("/auth/me"))!.OnboardingDoneAt);
     }
 
     [Fact]

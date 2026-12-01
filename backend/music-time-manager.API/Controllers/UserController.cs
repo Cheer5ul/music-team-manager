@@ -53,6 +53,21 @@ public class UserController : ControllerBase
         return Ok();
     }
 
+    /// <summary>Marks the intro tour finished (PUT) or brings it back (DELETE).</summary>
+    [Authorize]
+    [HttpPut("me/onboarding")]
+    [HttpDelete("me/onboarding")]
+    [EnableRateLimiting("per-user")]
+    public async Task<ActionResult> SetOnboarding([FromServices] music_time_manager.Persistence.Repositories.IUserRepository users,
+        CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        if (userId is null) return Unauthorized();
+        var done = HttpMethods.IsPut(Request.Method) ? DateTime.UtcNow : (DateTime?)null;
+        await users.SetOnboardingDone(userId.Value, done, ct);
+        return Ok();
+    }
+
     /// <summary>Avatar image. URLs carry ?v=version, so the browser may cache them for good.</summary>
     [Authorize]
     [HttpGet("{id:guid}/avatar")]

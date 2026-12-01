@@ -13,6 +13,7 @@ import {
   useUpdatePasswordMutation,
   useUpdateUsernameMutation,
   useUploadAvatarMutation,
+  useFinishTourMutation,
 } from "./api/hooks";
 import { setAppLanguage } from "./i18n";
 import { cn, pageMotion } from "./lib";
@@ -158,6 +159,7 @@ function PasswordSection() {
 function AppearanceSection() {
   const { t, i18n } = useTranslation();
   const [dark, setDark] = useDarkMode();
+  const restartTour = useFinishTourMutation(false);
   const option = (active: boolean) =>
     cn(
       "flex flex-1 items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-medium transition",
@@ -183,6 +185,10 @@ function AppearanceSection() {
           English
         </button>
       </div>
+      <p className="mb-2 mt-5 text-sm font-medium">{t("tour.againTitle")}</p>
+      <Button variant="secondary" onClick={() => restartTour.mutate()} disabled={restartTour.isPending}>
+        {t("tour.again")}
+      </Button>
     </Section>
   );
 }

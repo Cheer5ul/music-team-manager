@@ -92,6 +92,7 @@ public class AuthController : ControllerBase
 
         var user = result.Value!;
 
-        return Ok(new MeResponse(user.Id, user.UserName, user.Status, user.IsSiteAdmin, user.AvatarVersion));
+        return Ok(new MeResponse(user.Id, user.UserName, user.Status, user.IsSiteAdmin, user.AvatarVersion,
+            user.OnboardingDoneAt));
     }
 }

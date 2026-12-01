@@ -21,6 +21,7 @@ import { CreateTaskModal } from "./task-modals";
 import { setAppLanguage } from "./i18n";
 import { useAdminUsersQuery, useGroupsQuery, useMeQuery, useMyTasksQuery, usePersonalQuery } from "./api/hooks";
 import { cn } from "./lib";
+import { OnboardingTour } from "./tour";
 
 const navItem = (active: boolean) =>
   cn(
@@ -165,11 +166,11 @@ function Sidebar() {
       </Link>
 
       <nav className="space-y-0.5">
-        <NavLink to="/tasks" className={({ isActive }) => navItem(isActive)}>
+        <NavLink to="/tasks" data-tour="myTasks" className={({ isActive }) => navItem(isActive)}>
           <ListChecks size={17} /> {t("nav.myTasks")}
           <Badge count={activeMine} />
         </NavLink>
-        <NavLink to="/calendar" className={({ isActive }) => navItem(isActive)}>
+        <NavLink to="/calendar" data-tour="calendar" className={({ isActive }) => navItem(isActive)}>
           <CalendarDays size={17} /> {t("nav.calendar")}
         </NavLink>
         {isAdmin && (
@@ -180,7 +181,8 @@ function Sidebar() {
         )}
       </nav>
 
-      <div className="mt-7 mb-1.5 flex items-center justify-between px-3">
+      <div data-tour="projects" className="mt-7 flex min-h-0 flex-1 flex-col">
+      <div className="mb-1.5 flex items-center justify-between px-3">
         <span className="text-[11px] font-semibold uppercase tracking-wider text-stone-400 dark:text-neutral-500">
           {t("nav.projects")}
         </span>
@@ -219,9 +221,10 @@ function Sidebar() {
         </div>
       </nav>
       <CreateProjectDialog open={dialog === "create"} onClose={() => setDialog(null)} />
+      </div>
       <JoinProjectDialog open={dialog === "join"} onClose={() => setDialog(null)} />
 
-      <div className="mt-3 border-t border-stone-200/80 pt-3 dark:border-neutral-800">
+      <div data-tour="account" className="mt-3 border-t border-stone-200/80 pt-3 dark:border-neutral-800">
         <AccountMenu />
       </div>
     </div>
@@ -281,6 +284,7 @@ export function AppShell() {
           TrackFlow
         </span>
         <button
+          data-tour="newTask"
           onClick={() => window.dispatchEvent(new CustomEvent("open-new-task"))}
           aria-label={t("task.new")}
           className="ml-auto grid h-9 w-9 place-items-center rounded-xl bg-stone-900 text-white dark:bg-white dark:text-stone-900"
@@ -295,6 +299,7 @@ export function AppShell() {
         </div>
       </main>
       <CreateTaskModal />
+      <OnboardingTour />
     </div>
   );
 }

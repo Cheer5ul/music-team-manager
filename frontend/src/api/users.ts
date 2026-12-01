@@ -12,6 +12,8 @@ export const uploadAvatar = async (image: Blob) => {
   form.append("file", image, "avatar.webp");
   return (await apiClient.put<{ avatarVersion: number }>("/users/me/avatar", form)).data;
 };
+export const finishTour = () => apiClient.put<void>("/users/me/onboarding");
+export const restartTour = () => apiClient.delete<void>("/users/me/onboarding");
 export const removeAvatar = () => apiClient.delete<void>("/users/me/avatar");
 export const avatarUrl = (userId: string, version: number) =>
   `${apiBaseUrl}/users/${userId}/avatar?v=${version}`;

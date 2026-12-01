@@ -379,5 +379,38 @@
     "in3days": "In 3 days",
     "inWeek": "In a week",
     "time": "Time"
+  },
+  "tour": {
+    "step": "Step {{n}} of {{total}}",
+    "skip": "Skip",
+    "back": "Back",
+    "next": "Next",
+    "finish": "Got it",
+    "againTitle": "Getting started",
+    "again": "Show the guide again",
+    "myTasks": {
+      "title": "My tasks",
+      "text": "Your home screen: everything you need to do — personal to-dos and project tasks assigned to you. The number shows what is left."
+    },
+    "newTask": {
+      "title": "New task",
+      "text": "Add a task with a title, due date and subtasks. Start with something small, like \"Finish the verse\"."
+    },
+    "tabs": {
+      "title": "Personal and projects",
+      "text": "Only you see personal tasks. Project tasks are shared with every member. Switch between them here."
+    },
+    "projects": {
+      "title": "Projects",
+      "text": "A project is a shared space for your band or co-writers. Create one, or join with an invite code from a friend."
+    },
+    "calendar": {
+      "title": "Calendar",
+      "text": "All due dates on one grid: see which weeks are free and which are packed. You can add a task right on a day."
+    },
+    "account": {
+      "title": "Profile and settings",
+      "text": "Photo, username, password, theme, language and Telegram alerts. You can reopen this guide here too."
+    }
   }
 }

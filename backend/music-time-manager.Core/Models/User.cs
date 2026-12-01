@@ -14,9 +14,10 @@ public class User
     private static readonly System.Text.RegularExpressions.Regex UsernamePattern =
         new("^[A-Za-z0-9_.-]+$", System.Text.RegularExpressions.RegexOptions.Compiled);
     private User(Guid id, string username, string passwordHash,
-        UserStatus status, bool isSiteAdmin, DateTime createdAt, long? avatarVersion = null)
+        UserStatus status, bool isSiteAdmin, DateTime createdAt, long? avatarVersion = null, DateTime? onboardingDoneAt = null)
     {
         AvatarVersion = avatarVersion;
+        OnboardingDoneAt = onboardingDoneAt;
         Id = id;
         UserName = username;
         PasswordHash = passwordHash;
@@ -32,6 +33,8 @@ public class User
     public DateTime CreatedAt { get; private set; }
     /// <summary>Changes on every upload, so avatar URLs can be cached forever. Null: no avatar.</summary>
     public long? AvatarVersion { get; private set; }
+    /// <summary>When the user finished or skipped the intro tour. Null: show it.</summary>
+    public DateTime? OnboardingDoneAt { get; private set; }
 
     public static ResultT<User> Create(string username, string passwordHash)
     {
@@ -52,9 +55,9 @@ public class User
     }
 
     public static User Reconstitute(Guid id, string username, string passwordHash,
-        UserStatus status, bool isSiteAdmin, DateTime createdAt, long? avatarVersion = null)
+        UserStatus status, bool isSiteAdmin, DateTime createdAt, long? avatarVersion = null, DateTime? onboardingDoneAt = null)
     {
-        return new User(id, username, passwordHash, status, isSiteAdmin, createdAt, avatarVersion);
+        return new User(id, username, passwordHash, status, isSiteAdmin, createdAt, avatarVersion, onboardingDoneAt);
     }
 
     public const int MAX_AVATAR_BYTES = 512 * 1024;

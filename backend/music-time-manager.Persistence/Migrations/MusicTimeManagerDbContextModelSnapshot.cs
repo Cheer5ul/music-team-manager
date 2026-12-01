@@ -263,6 +263,9 @@ namespace music_time_manager.Persistence.Migrations
                     b.Property<bool>("IsSiteAdmin")
                         .HasColumnType("boolean");
 
+                    b.Property<DateTime?>("OnboardingDoneAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("PasswordHash")
                         .IsRequired()
                         .HasColumnType("text")

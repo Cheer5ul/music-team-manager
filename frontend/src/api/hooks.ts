@@ -25,7 +25,7 @@ import {
   updateSubtaskStatus,
   updateSubtaskTitle,
 } from "./subtasks";
-import { getMyTasks, getUserStats, removeAvatar, updatePassword, updateUsername, uploadAvatar } from "./users";
+import { finishTour, getMyTasks, restartTour, getUserStats, removeAvatar, updatePassword, updateUsername, uploadAvatar } from "./users";
 import {
   createGroup,
   createInvite,
@@ -86,6 +86,16 @@ export const useMeQuery = () =>
     // A pending account checks back on its own, so approval shows up without a reload.
     refetchInterval: (query) => (query.state.data?.status === "Pending" ? 15_000 : false),
   });
+
+/** Finished/skipped (done=true) or "show again" (done=false); the flag lives on the server so it follows the account. */
+export function useFinishTourMutation(done = true) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => (done ? finishTour() : restartTour()),
+    onSuccess: () =>
+      queryClient.setQueryData<Me>(meKey, (me) => me && { ...me, onboardingDoneAt: done ? new Date().toISOString() : null }),
+  });
+}
 
 export const useLoginMutation = () =>
   useMutation({ mutationFn: (body: Credentials) => login(body) });

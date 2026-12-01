@@ -94,12 +94,13 @@ export function MyTasksPage() {
           <p className="text-sm text-stone-500 dark:text-neutral-400">{todayLabel.charAt(0).toUpperCase() + todayLabel.slice(1)}</p>
           <h1 className="mt-1 text-[28px] font-semibold tracking-tight">{t(greetingKey(now.getHours()), { name: me.data?.username })}</h1>
         </div>
-        <Button onClick={() => newTask()} icon={<Plus size={16} />}>
+        <Button data-tour="newTask" onClick={() => newTask()} icon={<Plus size={16} />}>
           {t("task.new")}
         </Button>
       </div>
 
       <div className="mb-6 flex flex-wrap items-center gap-3">
+        <div data-tour="tabs">
         <Segmented<Tab>
           value={tab}
           onChange={setTab}
@@ -109,6 +110,7 @@ export function MyTasksPage() {
             { value: "projects", label: t("home.tabProjects"), icon: <FolderKanban size={13} /> },
           ]}
         />
+        </div>
         {tab === "projects" && (
           <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-stone-600 dark:text-neutral-400">
             <input type="checkbox" checked={everyone} onChange={(e) => setEveryone(e.target.checked)} className="h-4 w-4 accent-stone-900" />
