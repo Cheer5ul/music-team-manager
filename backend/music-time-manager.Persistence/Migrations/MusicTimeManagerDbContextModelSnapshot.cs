@@ -34,12 +34,19 @@ namespace music_time_manager.Persistence.Migrations
                     b.Property<Guid>("CreatedBy")
                         .HasColumnType("uuid");
 
+                    b.Property<bool>("IsPersonal")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CreatedBy")
+                        .IsUnique()
+                        .HasFilter("\"IsPersonal\"");
 
                     b.ToTable("Groups");
                 });

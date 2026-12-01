@@ -35,6 +35,9 @@ public class Group
         return ResultT<Group>.Success(new Group(Guid.NewGuid(), name.Trim(), createdBy, DateTime.UtcNow));
     }
 
+    /// <summary>A user's private task list: hidden from project lists, no invites, cannot be renamed or deleted.</summary>
+    public static Group CreatePersonal(Guid userId) => new(Guid.NewGuid(), "Personal", userId, DateTime.UtcNow);
+
     public static Group Reconstitute(Guid id, string name, Guid createdBy, DateTime createdAt) =>
         new(id, name, createdBy, createdAt);
 
@@ -45,7 +48,7 @@ public class Group
 }
 
 /// <summary>A group seen by one of its members.</summary>
-public record GroupSummary(Guid Id, string Name, GroupRole Role, int MemberCount, DateTime CreatedAt);
+public record GroupSummary(Guid Id, string Name, GroupRole Role, int MemberCount, DateTime CreatedAt, bool IsPersonal = false);
 
 public record GroupMember(Guid UserId, string Username, GroupRole Role, DateTime JoinedAt, long? AvatarVersion);
 

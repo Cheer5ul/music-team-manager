@@ -13,6 +13,7 @@ public static class GroupErrors
         public const string InvalidInviteCode = "Group.InvalidInviteCode";
         public const string InviteNotFound = "Group.InviteNotFound";
         public const string InvalidInviteSettings = "Group.InvalidInviteSettings";
+        public const string PersonalProject = "Group.PersonalProject";
     }
 
     public static Error InvalidName(string name) =>
@@ -40,6 +41,9 @@ public static class GroupErrors
 
     public static Error InviteNotFound(Guid id) =>
         new(Codes.InviteNotFound, $"Invite with id {id} does not exist.", ErrorType.NotFound);
+
+    public static Error PersonalProject() =>
+        new(Codes.PersonalProject, "Personal tasks cannot be shared, renamed or deleted.", ErrorType.Validation);
 
     public static Error InvalidInviteSettings() =>
         new(Codes.InvalidInviteSettings, "Invite lifetime must be 1-30 days and max uses 1-1000.", ErrorType.Validation);

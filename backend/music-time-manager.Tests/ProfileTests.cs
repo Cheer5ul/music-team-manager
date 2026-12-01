@@ -85,4 +85,34 @@ public class ProfileTests(ApiFactory factory)
         var assigned = (await me.GetFromJsonAsync<List<MyTask>>("/me/tasks?assignedOnly=true"))!;
         Assert.Equal("Mine in A", Assert.Single(assigned).Title);
     }
+
+    private record Personal(Guid GroupId);
+    private record GroupItem(Guid Id);
+
+    [Fact]
+    public async Task Personal_list_is_private_and_not_a_project()
+    {
+        var me = await factory.CreateApprovedClient();
+        var first = (await me.GetFromJsonAsync<Personal>("/me/personal"))!.GroupId;
+        var again = (await me.GetFromJsonAsync<Personal>("/me/personal"))!.GroupId;
+        Assert.Equal(first, again);
+
+        // Hidden from the projects list, but tasks work and show up in my tasks.
+        Assert.DoesNotContain((await me.GetFromJsonAsync<List<GroupItem>>("/groups"))!, g => g.Id == first);
+        var create = await me.PostAsJsonAsync($"/groups/{first}/tasks", new { title = "Buy strings", dueDate = DateTime.UtcNow.AddDays(1) });
+        Assert.Equal(HttpStatusCode.OK, create.StatusCode);
+        Assert.Contains((await me.GetFromJsonAsync<List<MyTask>>("/me/tasks"))!, t => t.Title == "Buy strings" && t.GroupId == first);
+
+        // Cannot be shared, renamed, left or deleted.
+        Assert.Equal(HttpStatusCode.BadRequest, (await me.PostAsJsonAsync($"/groups/{first}/invites", new { })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await me.PatchAsJsonAsync($"/groups/{first}", new { name = "x" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await me.DeleteAsync($"/groups/{first}")).StatusCode);
+        var meId = (await me.GetMe()).Id;
+        Assert.Equal(HttpStatusCode.BadRequest, (await me.DeleteAsync($"/groups/{first}/members/{meId}")).StatusCode);
+
+        // Nobody else can see it.
+        var other = await factory.CreateApprovedClient();
+        Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync($"/groups/{first}/tasks")).StatusCode);
+        Assert.NotEqual(first, (await other.GetFromJsonAsync<Personal>("/me/personal"))!.GroupId);
+    }
 }

@@ -10,6 +10,9 @@ public interface IGroupRepository
     Task<GroupSummary?> GetForMember(Guid groupId, Guid userId, CancellationToken ct);
     Task<GroupRole?> GetRole(Guid groupId, Guid userId, CancellationToken ct);
     Task Create(Group group, CancellationToken ct);
+    Task<Guid?> GetPersonalId(Guid userId, CancellationToken ct);
+    /// <summary>Creates the user's personal list unless it exists; returns its id either way.</summary>
+    Task<Guid> EnsurePersonal(Guid userId, CancellationToken ct);
     Task Rename(Guid groupId, string name, CancellationToken ct);
     /// <summary>Removes the group with its members, invites and all its tasks.</summary>
     Task Delete(Guid groupId, CancellationToken ct);

@@ -19,7 +19,7 @@ public class GroupRepository : IGroupRepository
     {
         return await _dbContext.GroupMembers
             .AsNoTracking()
-            .Where(m => m.UserId == userId)
+            .Where(m => m.UserId == userId && !m.Group.IsPersonal)
             .OrderBy(m => m.JoinedAt)
             .Select(m => new GroupSummary(m.GroupId, m.Group.Name, m.Role, m.Group.Members.Count, m.Group.CreatedAt))
             .ToListAsync(ct);
@@ -30,7 +30,7 @@ public class GroupRepository : IGroupRepository
         return await _dbContext.GroupMembers
             .AsNoTracking()
             .Where(m => m.GroupId == groupId && m.UserId == userId)
-            .Select(m => new GroupSummary(m.GroupId, m.Group.Name, m.Role, m.Group.Members.Count, m.Group.CreatedAt))
+            .Select(m => new GroupSummary(m.GroupId, m.Group.Name, m.Role, m.Group.Members.Count, m.Group.CreatedAt, m.Group.IsPersonal))
             .FirstOrDefaultAsync(ct);
     }
 
@@ -57,6 +57,42 @@ public class GroupRepository : IGroupRepository
             }
         });
         await _dbContext.SaveChangesAsync(ct);
+    }
+
+    public async Task<Guid?> GetPersonalId(Guid userId, CancellationToken ct)
+    {
+        return await _dbContext.Groups
+            .Where(g => g.IsPersonal && g.CreatedBy == userId)
+            .Select(g => (Guid?)g.Id)
+            .FirstOrDefaultAsync(ct);
+    }
+
+    public async Task<Guid> EnsurePersonal(Guid userId, CancellationToken ct)
+    {
+        var existing = await GetPersonalId(userId, ct);
+        if (existing is not null) return existing.Value;
+
+        var group = Group.CreatePersonal(userId);
+        _dbContext.Groups.Add(new GroupEntity
+        {
+            Id = group.Id,
+            Name = group.Name,
+            CreatedBy = userId,
+            CreatedAt = group.CreatedAt,
+            IsPersonal = true,
+            Members = { new GroupMemberEntity { UserId = userId, Role = GroupRole.Owner, JoinedAt = group.CreatedAt } }
+        });
+        try
+        {
+            await _dbContext.SaveChangesAsync(ct);
+            return group.Id;
+        }
+        catch (DbUpdateException)
+        {
+            // Another request created it first (unique index): use that one.
+            _dbContext.ChangeTracker.Clear();
+            return (await GetPersonalId(userId, ct))!.Value;
+        }
     }
 
     public async Task Rename(Guid groupId, string name, CancellationToken ct)

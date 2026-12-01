@@ -21,6 +21,7 @@ public interface IGroupService
     Task<ResultT<GroupSummary>> Join(string code, Guid actorId, CancellationToken ct = default);
     /// <summary>Not found for non-members, so other groups stay invisible.</summary>
     Task<Result> EnsureMember(Guid groupId, Guid actorId, CancellationToken ct = default);
+    Task<Guid> GetPersonal(Guid actorId, CancellationToken ct = default);
 }
 
 public class GroupService : IGroupService
@@ -83,8 +84,10 @@ public class GroupService : IGroupService
 
     public async Task<Result> RemoveMember(Guid groupId, Guid userId, Guid actorId, CancellationToken ct = default)
     {
-        var actorRole = await _groups.GetRole(groupId, actorId, ct);
-        if (actorRole is null) return Result.Failures([GroupErrors.NotFound(groupId)]);
+        var group = await _groups.GetForMember(groupId, actorId, ct);
+        if (group is null) return Result.Failures([GroupErrors.NotFound(groupId)]);
+        if (group.IsPersonal) return Result.Failures([GroupErrors.PersonalProject()]);
+        var actorRole = group.Role;
 
         // Anyone may leave; only the owner may remove others.
         if (userId != actorId && actorRole != GroupRole.Owner) return Result.Failures([GroupErrors.OwnerOnly()]);
@@ -153,10 +156,14 @@ public class GroupService : IGroupService
             ? Result.Failures([GroupErrors.NotFound(groupId)])
             : Result.Success;
 
+    public Task<Guid> GetPersonal(Guid actorId, CancellationToken ct = default) => _groups.EnsurePersonal(actorId, ct);
+
+    /// <summary>Owner-only management; the personal list has none of it (no rename, invites, delete).</summary>
     private async Task<Result> EnsureOwner(Guid groupId, Guid actorId, CancellationToken ct)
     {
-        var role = await _groups.GetRole(groupId, actorId, ct);
-        if (role is null) return Result.Failures([GroupErrors.NotFound(groupId)]);
-        return role == GroupRole.Owner ? Result.Success : Result.Failures([GroupErrors.OwnerOnly()]);
+        var group = await _groups.GetForMember(groupId, actorId, ct);
+        if (group is null) return Result.Failures([GroupErrors.NotFound(groupId)]);
+        if (group.IsPersonal) return Result.Failures([GroupErrors.PersonalProject()]);
+        return group.Role == GroupRole.Owner ? Result.Success : Result.Failures([GroupErrors.OwnerOnly()]);
     }
 }

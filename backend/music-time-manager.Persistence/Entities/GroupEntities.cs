@@ -8,6 +8,7 @@ public class GroupEntity
     public string Name { get; set; } = string.Empty;
     public Guid CreatedBy { get; set; }
     public DateTime CreatedAt { get; set; }
+    public bool IsPersonal { get; set; }
     public ICollection<GroupMemberEntity> Members { get; set; } = new List<GroupMemberEntity>();
 }
 
