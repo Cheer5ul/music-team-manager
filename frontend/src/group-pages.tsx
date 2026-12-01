@@ -1,7 +1,7 @@
 import { type FormEvent, type ReactNode, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { toast } from "sonner";
 import {
   ArrowLeft,
@@ -53,7 +53,7 @@ function CenteredScreen({ icon, title, children }: { icon: ReactNode; title: str
   return (
     <main className="grid min-h-screen place-items-center bg-stone-50 px-4 dark:bg-neutral-950">
       <motion.section {...pageMotion} className="w-full max-w-md text-center">
-        <div className="mx-auto mb-6 grid h-14 w-14 place-items-center rounded-2xl bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300">
+        <div className="mx-auto mb-6 grid h-14 w-14 place-items-center rounded-2xl bg-stone-100 text-stone-900 dark:bg-neutral-800 dark:text-neutral-100">
           {icon}
         </div>
         <h1 className="text-2xl font-semibold tracking-tight text-stone-950 dark:text-neutral-100">{title}</h1>
@@ -159,7 +159,7 @@ export function WelcomePage() {
   };
 
   const card = (active: boolean) =>
-    cn("p-6 transition", active && "ring-2 ring-violet-500/60 dark:ring-violet-400/50");
+    cn("p-6 transition", active && "ring-2 ring-stone-900 dark:ring-white/60");
 
   return (
     <main className="min-h-screen bg-stone-50 px-4 py-10 dark:bg-neutral-950 sm:py-16">
@@ -172,7 +172,7 @@ export function WelcomePage() {
             {t("appName")}
           </div>
           {me.data?.isSiteAdmin && (
-            <Link to="/admin" className="ml-auto mr-4 text-sm font-medium text-violet-700 hover:underline dark:text-violet-300">
+            <Link to="/admin" className="ml-auto mr-4 text-sm font-medium text-stone-900 hover:underline dark:text-neutral-100">
               {t("admin.title")}
             </Link>
           )}
@@ -192,7 +192,7 @@ export function WelcomePage() {
 
         <div className="mt-10 grid gap-4 md:grid-cols-2">
           <Card className={card(mode === "create")}>
-            <div className="mb-4 grid h-10 w-10 place-items-center rounded-xl bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300">
+            <div className="mb-4 grid h-10 w-10 place-items-center rounded-xl bg-stone-100 text-stone-900 dark:bg-neutral-800 dark:text-neutral-100">
               <Plus size={20} />
             </div>
             <h2 className="font-semibold">{t("welcome.createTitle")}</h2>
@@ -240,6 +240,15 @@ export function WelcomePage() {
           </Card>
         </div>
         <p className="mt-6 text-sm text-stone-500 dark:text-neutral-500">{t("welcome.hint")}</p>
+        {!hasGroups && (
+          <Link
+            to="/tasks"
+            onClick={() => localStorage.setItem("welcome_skipped", "1")}
+            className="mt-3 inline-block text-sm font-medium text-stone-700 underline underline-offset-4 hover:text-stone-950 dark:text-neutral-300"
+          >
+            {t("welcome.skip")}
+          </Link>
+        )}
       </motion.div>
     </main>
   );
@@ -351,5 +360,103 @@ export function AdminPage() {
 
 function ShieldBadge() {
   const { t } = useTranslation();
-  return <span className="ml-2 rounded bg-violet-100 px-1.5 py-0.5 text-[10px] font-semibold text-violet-700 dark:bg-violet-950 dark:text-violet-300">{t("admin.badge")}</span>;
+  return <span className="ml-2 rounded bg-stone-100 px-1.5 py-0.5 text-[10px] font-semibold text-stone-900 dark:bg-neutral-800 dark:text-neutral-100">{t("admin.badge")}</span>;
+}
+
+// ---------- create / join dialogs (sidebar) ----------
+
+function SmallDialog({ open, onClose, title, text, children }: { open: boolean; onClose: () => void; title: string; text: string; children: ReactNode }) {
+  const { t } = useTranslation();
+  return (
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          className="fixed inset-0 z-50 grid place-items-center bg-stone-950/30 p-4 backdrop-blur-[2px]"
+          onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+          onKeyDown={(e) => e.key === "Escape" && onClose()}
+        >
+          <motion.div initial={{ y: 12, scale: 0.98 }} animate={{ y: 0, scale: 1 }} exit={{ y: 12, scale: 0.98 }} className="w-full max-w-sm">
+            <Card className="p-6 shadow-2xl">
+              <div className="flex items-start justify-between gap-3">
+                <h2 className="text-lg font-semibold">{title}</h2>
+                <button aria-label={t("common.close")} onClick={onClose} className="-mr-1.5 -mt-1 rounded-lg p-1.5 text-stone-500 hover:bg-stone-100 dark:hover:bg-neutral-800">
+                  <X size={18} />
+                </button>
+              </div>
+              <p className="mb-5 mt-1 text-sm text-stone-500 dark:text-neutral-400">{text}</p>
+              {children}
+            </Card>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
+export function CreateProjectDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const create = useCreateGroupMutation();
+  const [name, setName] = useState("");
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    try {
+      const group = await create.mutateAsync(name.trim());
+      toast.success(t("welcome.created", { name: group.name }));
+      setName("");
+      onClose();
+      navigate(`/p/${group.id}/members`);
+    } catch {}
+  };
+  return (
+    <SmallDialog open={open} onClose={onClose} title={t("welcome.createTitle")} text={t("welcome.createText")}>
+      <form onSubmit={submit} className="space-y-3">
+        <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder={t("welcome.namePlaceholder")} maxLength={100} aria-label={t("welcome.nameLabel")} />
+        {create.isError && <p className="text-sm text-red-700">{getApiErrorMessage(create.error)}</p>}
+        <Button className="w-full" disabled={create.isPending || !name.trim()}>
+          {create.isPending ? t("common.creating") : t("welcome.createButton")}
+        </Button>
+      </form>
+    </SmallDialog>
+  );
+}
+
+export function JoinProjectDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const join = useJoinGroupMutation();
+  const [code, setCode] = useState("");
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    try {
+      const group = await join.mutateAsync(code);
+      toast.success(t("welcome.joined", { name: group.name }));
+      setCode("");
+      onClose();
+      navigate(`/p/${group.id}`);
+    } catch {}
+  };
+  return (
+    <SmallDialog open={open} onClose={onClose} title={t("welcome.joinTitle")} text={t("welcome.joinText")}>
+      <form onSubmit={submit} className="space-y-3">
+        <Input
+          autoFocus
+          value={code}
+          onChange={(e) => setCode(formatCode(e.target.value))}
+          placeholder="K7M2-QXPA"
+          aria-label={t("welcome.codeLabel")}
+          className="text-center font-mono text-lg tracking-[0.25em]"
+          autoComplete="off"
+          spellCheck={false}
+        />
+        {join.isError && <p className="text-sm text-red-700">{getApiErrorMessage(join.error)}</p>}
+        <Button className="w-full" disabled={join.isPending || code.length < 9}>
+          {join.isPending ? t("auth.pleaseWait") : t("welcome.joinButton")}
+        </Button>
+      </form>
+    </SmallDialog>
+  );
 }

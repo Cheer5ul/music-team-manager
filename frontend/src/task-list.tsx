@@ -2,9 +2,12 @@ import { type ReactNode, useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { AnimatePresence, motion } from "framer-motion";
-import { Check, Clock3, ListTree, RotateCcw } from "lucide-react";
+import { Check, Clock3, ListTree, Lock, RotateCcw } from "lucide-react";
+import { toast } from "sonner";
 import { AvatarGroup, Card } from "./components";
-import { GroupProvider, useMembersQuery, useTaskStatusMutation } from "./api/hooks";
+import { useQueryClient } from "@tanstack/react-query";
+import { GroupProvider, useGroupId, useMembersQuery, usePersonalQuery, useTaskStatusMutation } from "./api/hooks";
+import { updateTaskStatus } from "./api/tasks";
 import { cn, colorFor, dueLabel } from "./lib";
 import type { Task, TaskStatus } from "./types";
 import { RecreateTaskModal } from "./task-modals";
@@ -52,7 +55,34 @@ function TaskRowInner({ task, showProject, onOpen, onRecreate }: RowProps) {
     ...a,
     avatarVersion: members.data?.find((m) => m.userId === a.id)?.avatarVersion,
   }));
+  const personal = usePersonalQuery();
+  const isPersonal = task.groupId != null && task.groupId === personal.data?.groupId;
   const next: TaskStatus | null = task.status === "ToDo" ? "InProgress" : task.status === "InProgress" ? "Done" : null;
+  const queryClient = useQueryClient();
+  const groupId = useGroupId();
+  const setStatus = (status: TaskStatus) => {
+    const previous = task.status;
+    // The row may already be gone (done tasks leave the list), so undo talks to the API directly.
+    const undo = async () => {
+      await updateTaskStatus(groupId, task.id, previous);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["groups", groupId, "tasks"] }),
+        queryClient.invalidateQueries({ queryKey: ["me", "tasks"] }),
+      ]);
+    };
+    mutation.mutate(
+      { id: task.id, status },
+      {
+        // A stray click on "done" is one tap away from being undone.
+        onSuccess: () =>
+          status === "Done" &&
+          toast.success(t("task.completedToast", { title: task.title }), {
+            action: { label: t("task.undo"), onClick: () => void undo() },
+            duration: 8000,
+          }),
+      },
+    );
+  };
 
   return (
     <motion.div layout initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.98 }} transition={{ duration: 0.18 }}>
@@ -61,20 +91,20 @@ function TaskRowInner({ task, showProject, onOpen, onRecreate }: RowProps) {
         tabIndex={0}
         onClick={() => onOpen(task)}
         onKeyDown={(e) => e.key === "Enter" && onOpen(task)}
-        className="group flex cursor-pointer items-start gap-3 px-4 py-3.5 transition hover:-translate-y-px hover:border-stone-300 hover:shadow-md dark:hover:border-neutral-700"
+        className="group flex cursor-pointer items-start gap-3 px-4 py-3.5 transition hover:border-stone-300 hover:bg-stone-50/50 dark:hover:border-neutral-700 dark:hover:bg-neutral-800/30"
       >
         <button
-          aria-label={done ? t("status.done") : t("status.complete")}
-          title={done ? t("status.done") : t("status.complete")}
-          disabled={mutation.isPending || done}
+          aria-label={done ? t("task.reopen") : t("status.complete")}
+          title={done ? t("task.reopen") : t("status.complete")}
+          disabled={mutation.isPending}
           onClick={(e) => {
             e.stopPropagation();
-            mutation.mutate({ id: task.id, status: "Done" });
+            setStatus(done ? "ToDo" : "Done");
           }}
           className={cn(
             "mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full border-2 transition",
             done
-              ? "border-emerald-500 bg-emerald-500 text-white"
+              ? "border-emerald-500 bg-emerald-500 text-white hover:border-stone-400 hover:bg-stone-400"
               : "border-stone-300 text-transparent hover:border-emerald-500 hover:text-emerald-500 dark:border-neutral-600",
           )}
         >
@@ -95,7 +125,12 @@ function TaskRowInner({ task, showProject, onOpen, onRecreate }: RowProps) {
                 <ListTree size={13} /> {completed}/{subtasks.length}
               </span>
             )}
-            {showProject && task.groupId && task.groupName && (
+            {showProject && isPersonal && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-stone-100 px-2 py-0.5 font-medium text-stone-600 dark:bg-neutral-800 dark:text-neutral-300">
+                <Lock size={11} /> {t("task.personal")}
+              </span>
+            )}
+            {showProject && !isPersonal && task.groupId && task.groupName && (
               <Link
                 to={`/p/${task.groupId}`}
                 onClick={(e) => e.stopPropagation()}
@@ -109,7 +144,7 @@ function TaskRowInner({ task, showProject, onOpen, onRecreate }: RowProps) {
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
-          <AvatarGroup users={assignees} max={3} />
+          {!isPersonal && <AvatarGroup users={assignees} max={3} />}
           {task.isOverdue ? (
             <button
               onClick={(e) => {
@@ -126,7 +161,7 @@ function TaskRowInner({ task, showProject, onOpen, onRecreate }: RowProps) {
                 disabled={mutation.isPending}
                 onClick={(e) => {
                   e.stopPropagation();
-                  mutation.mutate({ id: task.id, status: next });
+                  setStatus(next);
                 }}
                 className="hidden rounded-lg border border-stone-200 px-2.5 py-1 text-xs font-medium text-stone-700 opacity-0 transition hover:bg-stone-100 group-hover:opacity-100 disabled:opacity-50 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800 sm:inline-flex"
               >

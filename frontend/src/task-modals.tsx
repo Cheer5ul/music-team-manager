@@ -1,6 +1,6 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { X } from "lucide-react";
+import { Lock, X } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Avatar, Button, Card, Input } from "./components";
 import { getApiErrorMessage } from "./api/client";
@@ -8,9 +8,10 @@ import { useMatch } from "react-router-dom";
 import { toast } from "sonner";
 import {
   GroupProvider,
-  lastGroup,
   useCreateTaskMutation,
   useGroupsQuery,
+  useMeQuery,
+  usePersonalQuery,
   useRecreateTaskMutation,
   useUsersQuery,
 } from "./api/hooks";
@@ -44,7 +45,7 @@ function AssigneePicker({
               className={cn(
                 "flex cursor-pointer items-center gap-2 rounded-full border py-1 pl-1 pr-3 text-sm transition",
                 value.includes(user.id)
-                  ? "border-violet-400 bg-violet-50 dark:border-violet-500 dark:bg-violet-950/50"
+                  ? "border-stone-900 bg-stone-100 dark:border-neutral-300 dark:bg-neutral-800"
                   : "border-stone-200 hover:border-stone-300 dark:border-neutral-700",
               )}
             >
@@ -69,22 +70,32 @@ function AssigneePicker({
     </fieldset>
   );
 }
-/** Tomorrow 18:00 in the datetime-local format: a sensible default nobody has to type. */
+const pad = (n: number) => String(n).padStart(2, "0");
+const toLocalInput = (d: Date) =>
+  `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+/** Tomorrow 18:00: a sensible default nobody has to type. */
 const defaultDue = () => {
   const d = new Date();
   d.setDate(d.getDate() + 1);
   d.setHours(18, 0, 0, 0);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return d;
 };
 
-function CreateTaskForm({ onDone }: { onDone: () => void }) {
+function CreateTaskForm({ personal, initialDue, assignMe, projectName, onDone }: {
+  personal: boolean;
+  initialDue: Date;
+  assignMe: boolean;
+  projectName?: string;
+  onDone: () => void;
+}) {
   const { t } = useTranslation();
+  const me = useMeQuery();
   const create = useCreateTaskMutation();
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [dueDate, setDueDate] = useState(defaultDue);
-  const [assigneeIds, setAssigneeIds] = useState<string[]>([]);
+  const [dueDate, setDueDate] = useState(() => toLocalInput(initialDue));
+  // Outside a project page the author is the natural assignee, so the task lands in "my tasks".
+  const [assigneeIds, setAssigneeIds] = useState<string[]>(assignMe && me.data ? [me.data.id] : []);
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     try {
@@ -94,9 +105,9 @@ function CreateTaskForm({ onDone }: { onDone: () => void }) {
           description: description.trim() || undefined,
           dueDate: new Date(dueDate).toISOString(),
         },
-        assigneeIds,
+        assigneeIds: personal && me.data ? [me.data.id] : assigneeIds,
       });
-      toast.success(t("task.created"));
+      toast.success(personal ? t("task.createdPersonal") : t("task.createdIn", { project: projectName }));
       onDone();
     } catch {}
   };
@@ -124,7 +135,7 @@ function CreateTaskForm({ onDone }: { onDone: () => void }) {
         {t("common.dueDate")}
         <Input value={dueDate} onChange={(e) => setDueDate(e.target.value)} className="mt-1.5" type="datetime-local" required />
       </label>
-      <AssigneePicker value={assigneeIds} onChange={setAssigneeIds} />
+      {!personal && <AssigneePicker value={assigneeIds} onChange={setAssigneeIds} />}
       {create.isError && <p className="text-sm text-red-700">{getApiErrorMessage(create.error)}</p>}
       <div className="flex justify-end gap-2 pt-1">
         <Button type="button" variant="secondary" onClick={onDone}>
@@ -138,24 +149,27 @@ function CreateTaskForm({ onDone }: { onDone: () => void }) {
   );
 }
 
-/** Global "new task" dialog: opens in the current project, or lets you pick one. */
+/** Global "new task" dialog: personal list or a project; opens on a given day from the calendar. */
 export function CreateTaskModal() {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const routeProject = useMatch("/p/:groupId/*")?.params.groupId;
   const groups = useGroupsQuery();
-  const [projectId, setProjectId] = useState<string | null>(null);
+  const personal = usePersonalQuery();
+  const [target, setTarget] = useState<string | null>(null);
+  const [due, setDue] = useState<Date>(defaultDue);
 
   useEffect(() => {
-    const handler = () => {
-      const list = groups.data ?? [];
-      const preferred = routeProject ?? lastGroup();
-      setProjectId(list.find((g) => g.id === preferred)?.id ?? list[0]?.id ?? null);
+    const handler = (event: Event) => {
+      const detail = (event as CustomEvent<{ due?: Date } | undefined>).detail;
+      setDue(detail?.due ?? defaultDue());
+      // On a project page: that project. Elsewhere: the personal list.
+      setTarget(routeProject ?? personal.data?.groupId ?? null);
       setOpen(true);
     };
     window.addEventListener("open-new-task", handler);
     return () => window.removeEventListener("open-new-task", handler);
-  }, [groups.data, routeProject]);
+  }, [routeProject, personal.data]);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
@@ -164,6 +178,15 @@ export function CreateTaskModal() {
   }, [open]);
 
   const close = () => setOpen(false);
+  const isPersonal = target === personal.data?.groupId;
+  const project = groups.data?.find((g) => g.id === target);
+  const chip = (active: boolean) =>
+    cn(
+      "inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-xs font-medium transition",
+      active
+        ? "border-stone-900 bg-stone-900 text-white dark:border-white dark:bg-white dark:text-stone-900"
+        : "border-stone-200 text-stone-600 hover:border-stone-300 dark:border-neutral-700 dark:text-neutral-300",
+    );
   return (
     <AnimatePresence>
       {open && (
@@ -182,34 +205,33 @@ export function CreateTaskModal() {
                   <X size={18} />
                 </button>
               </div>
-              {!projectId ? (
-                <p className="text-sm text-stone-500">{t("task.needProject")}</p>
+              {!target ? (
+                <p className="text-sm text-stone-500">{t("common.loading")}</p>
               ) : (
                 <>
-                  {(groups.data?.length ?? 0) > 1 && (
-                    <div className="mb-4 flex flex-wrap gap-1.5" role="radiogroup" aria-label={t("task.project")}>
-                      {groups.data!.map((g) => (
-                        <button
-                          key={g.id}
-                          type="button"
-                          role="radio"
-                          aria-checked={g.id === projectId}
-                          onClick={() => setProjectId(g.id)}
-                          className={cn(
-                            "inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-xs font-medium transition",
-                            g.id === projectId
-                              ? "border-stone-900 bg-stone-900 text-white dark:border-white dark:bg-white dark:text-stone-900"
-                              : "border-stone-200 text-stone-600 hover:border-stone-300 dark:border-neutral-700 dark:text-neutral-300",
-                          )}
-                        >
-                          <span className="h-2 w-2 rounded-full" style={{ background: colorFor(g.id) }} />
-                          {g.name}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                  <GroupProvider value={projectId}>
-                    <CreateTaskForm key={projectId} onDone={close} />
+                  <p className="mb-2 text-xs font-medium uppercase tracking-wider text-stone-400">{t("task.where")}</p>
+                  <div className="mb-5 flex flex-wrap gap-1.5" role="radiogroup" aria-label={t("task.where")}>
+                    {personal.data && (
+                      <button type="button" role="radio" aria-checked={isPersonal} onClick={() => setTarget(personal.data!.groupId)} className={chip(isPersonal)}>
+                        <Lock size={11} /> {t("task.personal")}
+                      </button>
+                    )}
+                    {groups.data?.map((g) => (
+                      <button key={g.id} type="button" role="radio" aria-checked={g.id === target} onClick={() => setTarget(g.id)} className={chip(g.id === target)}>
+                        <span className="h-2 w-2 rounded-full" style={{ background: colorFor(g.id) }} />
+                        {g.name}
+                      </button>
+                    ))}
+                  </div>
+                  <GroupProvider value={target}>
+                    <CreateTaskForm
+                      key={target}
+                      personal={isPersonal}
+                      initialDue={due}
+                      assignMe={!routeProject}
+                      projectName={project?.name}
+                      onDone={close}
+                    />
                   </GroupProvider>
                 </>
               )}

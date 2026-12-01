@@ -161,7 +161,7 @@ function AppearanceSection() {
   const option = (active: boolean) =>
     cn(
       "flex flex-1 items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-medium transition",
-      active ? "border-violet-500 bg-violet-50 text-violet-700 dark:bg-violet-950/50 dark:text-violet-300" : "border-stone-200 hover:border-stone-300 dark:border-neutral-700",
+      active ? "border-stone-900 bg-stone-100 text-stone-900 dark:bg-neutral-800 dark:text-neutral-100" : "border-stone-200 hover:border-stone-300 dark:border-neutral-700",
     );
   return (
     <Section icon={<Palette size={18} />} title={t("account.appearanceTitle")}>
@@ -190,9 +190,12 @@ function AppearanceSection() {
 function TelegramSection() {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
+  const [waiting, setWaiting] = useState(false);
   const status = useQuery({
     queryKey: ["telegram", "status"],
     queryFn: async () => (await apiClient.get<{ isLinked: boolean }>("/notifications/telegram/status")).data,
+    // After "Connect" the user is in Telegram; poll so the status flips on its own when they return.
+    refetchInterval: (q) => (waiting && !q.state.data?.isLinked ? 4000 : false),
   });
   const [busy, setBusy] = useState(false);
   const linked = status.data?.isLinked;
@@ -202,12 +205,15 @@ function TelegramSection() {
     try {
       const { data } = await apiClient.post<string>("/notifications/telegram/link");
       window.open(String(data), "_blank", "noopener");
+      setWaiting(true);
     } catch (error) {
       // A link created a few minutes ago is still valid: the server returns it in the error.
       const description = axios.isAxiosError(error) ? (error.response?.data as { errors?: { description?: string }[] })?.errors?.[0]?.description : "";
       const link = description?.match(/https:\/\/t\.me\/\S+/)?.[0]?.replace(/[),.;]+$/, "");
-      if (link) window.open(link, "_blank", "noopener");
-      else toast.error(getApiErrorMessage(error));
+      if (link) {
+        window.open(link, "_blank", "noopener");
+        setWaiting(true);
+      } else toast.error(getApiErrorMessage(error));
     } finally {
       setBusy(false);
     }
@@ -246,12 +252,20 @@ function TelegramSection() {
             {t("notifications.connectButton")}
           </Button>
         )}
-        {!linked && (
-          <Button variant="ghost" onClick={() => status.refetch()}>
-            {t("notifications.checkAgain")}
-          </Button>
-        )}
       </div>
+      {!linked && (
+        <ol className="mt-5 space-y-2 text-sm text-stone-600 dark:text-neutral-400">
+          {[1, 2, 3].map((step) => (
+            <li key={step} className="flex gap-3">
+              <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-stone-100 text-xs font-semibold text-stone-700 dark:bg-neutral-800 dark:text-neutral-200">
+                {step}
+              </span>
+              {t(`notifications.step${step}`)}
+            </li>
+          ))}
+        </ol>
+      )}
+      {waiting && !linked && <p className="mt-4 text-xs text-stone-500">{t("notifications.waiting")}</p>}
     </Section>
   );
 }

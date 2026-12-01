@@ -43,7 +43,7 @@ import { cn, formatDate, pageMotion } from "./lib";
 import type { GroupMember, Invite, Task } from "./types";
 import { TaskSection, useTaskDialogs } from "./task-list";
 
-const newTask = () => window.dispatchEvent(new Event("open-new-task"));
+const newTask = () => window.dispatchEvent(new CustomEvent("open-new-task"));
 
 function useProject() {
   const groupId = useGroupId();

@@ -2,6 +2,7 @@ import { createContext, useContext } from "react";
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useParams } from "react-router-dom";
 import axios from "axios";
+import { apiClient } from "./client";
 import { getMe, login, logout, register, type Credentials } from "./auth";
 import {
   assignTaskUsers,
@@ -220,6 +221,13 @@ export const useUpdatePasswordMutation = () =>
   useMutation({
     mutationFn: ({ id, current, next }: { id: string; current: string; next: string }) =>
       updatePassword(id, current, next),
+  });
+/** The private task list; created by the server on first request, never changes. */
+export const usePersonalQuery = () =>
+  useQuery({
+    queryKey: ["me", "personal"],
+    queryFn: async () => (await apiClient.get<{ groupId: string }>("/me/personal")).data,
+    staleTime: Infinity,
   });
 export const useMyTasksQuery = (assignedOnly: boolean) =>
   useQuery({ queryKey: [...myTasksKey, assignedOnly], queryFn: () => getMyTasks(assignedOnly) });

@@ -42,7 +42,9 @@ function PublicRoute({ children }: { children: React.ReactNode }) {
 function HomeRedirect() {
   const groups = useGroupsQuery();
   if (groups.isPending) return <Loading />;
-  return <Navigate to={groups.data?.length ? "/tasks" : "/welcome"} replace />;
+  // New users see onboarding once; after "skip" they start with personal tasks.
+  const skipped = localStorage.getItem("welcome_skipped") === "1";
+  return <Navigate to={groups.data?.length || skipped ? "/tasks" : "/welcome"} replace />;
 }
 
 /** Old /g/:id/... links keep working. */

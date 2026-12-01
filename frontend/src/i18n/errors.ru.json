@@ -35,5 +35,6 @@
   "Group.InvalidInviteSettings": "Некорректные настройки приглашения.",
   "Request.MissingCsrfHeader": "Запрос отклонён по соображениям безопасности. Обновите страницу.",
   "User.CannotChangeAdminStatus": "Администратора нельзя отклонить или заблокировать.",
-  "User.InvalidAvatar": "Фото должно быть JPG, PNG или WebP до 512 КБ."
+  "User.InvalidAvatar": "Фото должно быть JPG, PNG или WebP до 512 КБ.",
+  "Group.PersonalProject": "Личные задачи нельзя расшарить, переименовать или удалить."
 }

@@ -59,12 +59,16 @@
     "disconnect": "Disconnect",
     "linkFailed": "The server did not return a Telegram registration link.",
     "linkAlreadyCreated": "A Telegram registration link already exists. Press Yes to open it.",
-    "text": "The bot messages you when you are assigned to a task.",
+    "text": "The bot messages you in Telegram when you are assigned to a task.",
     "on": "Connected",
     "off": "Not connected",
     "connectButton": "Connect Telegram",
     "disconnected": "Notifications turned off",
-    "checkAgain": "I connected it, check"
+    "checkAgain": "I connected it, check",
+    "step1": "Press \"Connect Telegram\": our bot opens.",
+    "step2": "In Telegram press Start.",
+    "step3": "Come back here: the status updates by itself.",
+    "waiting": "Waiting for Telegram…"
   },
   "status": {
     "todo": "To do",
@@ -114,7 +118,7 @@
     "list": "Tasks",
     "empty": "There are no tasks in this category yet.",
     "empty_active": "No active tasks. Great job!",
-    "empty_overdue": "Nothing overdue 👌",
+    "empty_overdue": "Nothing overdue",
     "empty_done": "Nothing done yet.",
     "empty_all": "No tasks."
   },
@@ -176,7 +180,14 @@
     "titlePlaceholder": "What needs to be done?",
     "descriptionPlaceholder": "Details, links, notes (optional)",
     "needProject": "Create a project or join one with a code first.",
-    "project": "Project"
+    "project": "Project",
+    "personal": "Personal",
+    "where": "Where",
+    "reopen": "Reopen",
+    "completedToast": "\"{{title}}\" done",
+    "undo": "Undo",
+    "createdPersonal": "Added to personal tasks",
+    "createdIn": "Task created in \"{{project}}\""
   },
   "errors": {
     "load": "Loading failed. Please refresh the page.",
@@ -220,14 +231,15 @@
     "joinButton": "Join",
     "hint": "You can be in several projects; all of them are in the left menu.",
     "created": "Project \"{{name}}\" created. Invite your team!",
-    "joined": "You joined \"{{name}}\""
+    "joined": "You joined \"{{name}}\"",
+    "skip": "Skip and start with personal tasks"
   },
   "admin": {
     "title": "Sign-up requests",
     "description": "New users waiting for your approval",
     "pending": "Waiting",
     "all": "All users",
-    "noPending": "No new requests 🎉",
+    "noPending": "No new requests",
     "empty": "No users.",
     "registered": "signed up {{date}}",
     "status": {
@@ -327,13 +339,36 @@
     "emptyMineTitle": "Nothing on your plate",
     "emptyMineText": "When you are assigned to a task in any project, it shows up here.",
     "emptyAllTitle": "All projects are empty",
-    "emptyAllText": "Create a task in one of your projects."
+    "emptyAllText": "Create a task in one of your projects.",
+    "tabAll": "All mine",
+    "tabPersonal": "Personal",
+    "tabProjects": "From projects",
+    "showEveryone": "Show everyone's tasks",
+    "hint_all": "Your personal tasks and project tasks assigned to you",
+    "hint_personal": "Only you see these",
+    "hint_projects": "Work tasks from your projects",
+    "activeCount_one": "{{count}} active",
+    "activeCount_other": "{{count}} active",
+    "overdueCount_one": "{{count}} overdue",
+    "overdueCount_other": "{{count}} overdue",
+    "doneHidden_one": "{{count}} completed task hidden",
+    "doneHidden_other": "{{count}} completed tasks hidden",
+    "empty_all_title": "All clear",
+    "empty_all_text": "No personal tasks and nothing assigned to you. Add something, e.g. \"Finish the verse\".",
+    "empty_personal_title": "No personal tasks",
+    "empty_personal_text": "Things you do not need to show the team go here.",
+    "empty_projects_title": "Nothing from projects",
+    "empty_projects_text": "When you are assigned to a project task, it shows up here."
   },
   "calendar": {
     "prev": "Previous month",
     "next": "Next month",
     "today": "Today",
     "more_one": "{{count}} more",
-    "more_other": "{{count}} more"
+    "more_other": "{{count}} more",
+    "mine": "Mine",
+    "all": "All tasks",
+    "free": "No tasks: a free day.",
+    "addOnDay": "Task on this day"
   }
 }

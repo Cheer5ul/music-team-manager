@@ -5,7 +5,6 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   AudioWaveform,
   CalendarDays,
-  ChevronsUpDown,
   KeyRound,
   ListChecks,
   LogOut,
@@ -17,9 +16,10 @@ import {
   X,
 } from "lucide-react";
 import { Avatar, ProjectTile, useConfirmedLogout, useDarkMode } from "./components";
+import { CreateProjectDialog, JoinProjectDialog } from "./group-pages";
 import { CreateTaskModal } from "./task-modals";
 import { setAppLanguage } from "./i18n";
-import { useAdminUsersQuery, useGroupsQuery, useMeQuery, useMyTasksQuery } from "./api/hooks";
+import { useAdminUsersQuery, useGroupsQuery, useMeQuery, useMyTasksQuery, usePersonalQuery } from "./api/hooks";
 import { cn } from "./lib";
 
 const navItem = (active: boolean) =>
@@ -36,7 +36,7 @@ function Badge({ count, tone = "violet" }: { count: number; tone?: "violet" | "r
     <span
       className={cn(
         "ml-auto rounded-full px-1.5 py-0.5 text-[10px] font-semibold leading-none",
-        tone === "red" ? "bg-red-500 text-white" : "bg-violet-600 text-white",
+        tone === "red" ? "bg-red-500 text-white" : "bg-stone-900 text-white dark:bg-neutral-200 dark:text-stone-900",
       )}
     >
       {count}
@@ -75,7 +75,7 @@ function AccountMenu() {
               </button>
               <button role="menuitemcheckbox" aria-checked={dark} onClick={() => setDark(!dark)} className="menu-item">
                 <Moon size={16} /> {t("account.darkMode")}
-                <span className={cn("ml-auto h-5 w-9 rounded-full p-0.5 transition", dark ? "bg-violet-600" : "bg-stone-300 dark:bg-neutral-600")}>
+                <span className={cn("ml-auto h-5 w-9 rounded-full p-0.5 transition", dark ? "bg-stone-900 dark:bg-neutral-200" : "bg-stone-300")}>
                   <span className={cn("block h-4 w-4 rounded-full bg-white shadow transition", dark && "translate-x-4")} />
                 </span>
               </button>
@@ -112,21 +112,30 @@ function AccountMenu() {
           </>
         )}
       </AnimatePresence>
-      <button
-        onClick={() => setOpen((v) => !v)}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        className="focus-ring flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left transition hover:bg-white/70 dark:hover:bg-neutral-800/60"
-      >
-        <Avatar user={me.data} size="md" />
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-medium">{me.data.username}</span>
-          <span className="block text-xs text-stone-500 dark:text-neutral-400">
-            {me.data.isSiteAdmin ? t("account.admin") : t("account.profile")}
+      <div className="flex items-center gap-1">
+        <button
+          onClick={() => setOpen((v) => !v)}
+          aria-haspopup="menu"
+          aria-expanded={open}
+          className="focus-ring flex min-w-0 flex-1 items-center gap-3 rounded-xl px-2 py-2 text-left transition hover:bg-white/70 dark:hover:bg-neutral-800/60"
+        >
+          <Avatar user={me.data} size="md" />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-medium">{me.data.username}</span>
+            <span className="block text-xs text-stone-500 dark:text-neutral-400">
+              {me.data.isSiteAdmin ? t("account.admin") : t("account.profile")}
+            </span>
           </span>
-        </span>
-        <ChevronsUpDown size={15} className="text-stone-400" />
-      </button>
+        </button>
+        <Link
+          to="/settings"
+          title={t("account.settings")}
+          aria-label={t("account.settings")}
+          className="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-stone-500 transition hover:bg-white hover:text-stone-900 dark:hover:bg-neutral-800 dark:hover:text-white"
+        >
+          <Settings size={17} />
+        </Link>
+      </div>
     </div>
   );
 }
@@ -136,15 +145,20 @@ function Sidebar() {
   const location = useLocation();
   const me = useMeQuery();
   const groups = useGroupsQuery();
-  const myTasks = useMyTasksQuery(true);
+  const myTasks = useMyTasksQuery(false);
+  const personalId = usePersonalQuery().data?.groupId;
   const isAdmin = Boolean(me.data?.isSiteAdmin);
   const pending = useAdminUsersQuery("Pending");
-  const activeMine = (myTasks.data ?? []).filter((task) => task.status !== "Done").length;
+  // Same rule as the "My tasks" page: personal list plus project tasks assigned to me.
+  const activeMine = (myTasks.data ?? []).filter(
+    (task) => task.status !== "Done" && (task.groupId === personalId || task.assignees?.some((a) => a.id === me.data?.id)),
+  ).length;
+  const [dialog, setDialog] = useState<"create" | "join" | null>(null);
 
   return (
     <div className="flex h-full w-full flex-col bg-stone-100/80 px-3 py-4 dark:bg-neutral-900/80">
       <Link to="/tasks" className="mb-6 flex items-center gap-2.5 px-2 font-semibold tracking-tight">
-        <span className="grid h-8 w-8 place-items-center rounded-xl bg-gradient-to-br from-violet-500 to-fuchsia-600 text-white shadow-md shadow-violet-500/25">
+        <span className="grid h-8 w-8 place-items-center rounded-xl bg-stone-900 text-white dark:bg-white dark:text-stone-900">
           <AudioWaveform size={17} />
         </span>
         TrackFlow
@@ -170,14 +184,14 @@ function Sidebar() {
         <span className="text-[11px] font-semibold uppercase tracking-wider text-stone-400 dark:text-neutral-500">
           {t("nav.projects")}
         </span>
-        <Link
-          to="/welcome?mode=create"
+        <button
+          onClick={() => setDialog("create")}
           title={t("groups.create")}
           aria-label={t("groups.create")}
           className="rounded-md p-1 text-stone-400 transition hover:bg-white hover:text-stone-900 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
         >
           <Plus size={15} />
-        </Link>
+        </button>
       </div>
       <nav className="-mx-1 flex-1 space-y-0.5 overflow-y-auto px-1">
         {groups.data?.map((g) => {
@@ -189,13 +203,23 @@ function Sidebar() {
             </Link>
           );
         })}
-        <Link to="/welcome?mode=join" className={cn(navItem(false), "text-stone-500")}>
-          <span className="grid h-6 w-6 place-items-center rounded-md border border-dashed border-stone-300 dark:border-neutral-600">
-            <KeyRound size={12} />
-          </span>
-          {t("groups.joinByCode")}
-        </Link>
+        <div className="pt-1">
+          <button onClick={() => setDialog("create")} className={cn(navItem(false), "w-full text-stone-500")}>
+            <span className="grid h-6 w-6 place-items-center rounded-md border border-dashed border-stone-300 dark:border-neutral-600">
+              <Plus size={12} />
+            </span>
+            {t("groups.create")}
+          </button>
+          <button onClick={() => setDialog("join")} className={cn(navItem(false), "w-full text-stone-500")}>
+            <span className="grid h-6 w-6 place-items-center rounded-md border border-dashed border-stone-300 dark:border-neutral-600">
+              <KeyRound size={12} />
+            </span>
+            {t("groups.joinByCode")}
+          </button>
+        </div>
       </nav>
+      <CreateProjectDialog open={dialog === "create"} onClose={() => setDialog(null)} />
+      <JoinProjectDialog open={dialog === "join"} onClose={() => setDialog(null)} />
 
       <div className="mt-3 border-t border-stone-200/80 pt-3 dark:border-neutral-800">
         <AccountMenu />
@@ -251,13 +275,13 @@ export function AppShell() {
           <Menu size={20} />
         </button>
         <span className="flex items-center gap-2 font-semibold tracking-tight">
-          <span className="grid h-7 w-7 place-items-center rounded-lg bg-gradient-to-br from-violet-500 to-fuchsia-600 text-white">
+          <span className="grid h-7 w-7 place-items-center rounded-lg bg-stone-900 text-white dark:bg-white dark:text-stone-900">
             <AudioWaveform size={15} />
           </span>
           TrackFlow
         </span>
         <button
-          onClick={() => window.dispatchEvent(new Event("open-new-task"))}
+          onClick={() => window.dispatchEvent(new CustomEvent("open-new-task"))}
           aria-label={t("task.new")}
           className="ml-auto grid h-9 w-9 place-items-center rounded-xl bg-stone-900 text-white dark:bg-white dark:text-stone-900"
         >

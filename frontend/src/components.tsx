@@ -49,7 +49,7 @@ export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return (
     <div
       className={cn(
-        "max-w-full rounded-2xl border border-stone-200/80 bg-white shadow-[0_1px_2px_rgba(28,25,23,0.04)] dark:border-neutral-800 dark:bg-neutral-900",
+        "max-w-full rounded-xl border border-stone-200/90 bg-white dark:border-neutral-800 dark:bg-neutral-900",
         className,
       )}
       {...props}
@@ -63,7 +63,7 @@ export function Input({
   return (
     <input
       className={cn(
-        "focus-ring w-full rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm text-stone-900 transition placeholder:text-stone-400 focus:border-violet-400 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500 dark:focus:border-violet-500",
+        "focus-ring w-full rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm text-stone-900 transition placeholder:text-stone-400 focus:border-stone-500 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500 dark:focus:border-neutral-400",
         className,
       )}
       {...props}
@@ -167,7 +167,7 @@ export function ProjectTile({ id, name, size = "md" }: { id: string; name: strin
   const box = { sm: "h-6 w-6 rounded-md text-[10px]", md: "h-8 w-8 rounded-lg text-xs", lg: "h-16 w-16 rounded-2xl text-xl" }[size];
   return (
     <span
-      className={cn("grid shrink-0 place-items-center font-semibold text-white shadow-sm", box)}
+      className={cn("grid shrink-0 place-items-center font-semibold text-white", box)}
       style={{ background: gradientFor(id) }}
       aria-hidden="true"
     >
@@ -184,7 +184,7 @@ export function Skeleton({ className }: { className?: string }) {
 export function EmptyState({ icon, title, text, action }: { icon: ReactNode; title: string; text?: string; action?: ReactNode }) {
   return (
     <Card className="flex flex-col items-center px-6 py-14 text-center">
-      <div className="mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-br from-violet-100 to-fuchsia-100 text-violet-600 dark:from-violet-950 dark:to-fuchsia-950 dark:text-violet-300">
+      <div className="mb-4 grid h-12 w-12 place-items-center rounded-full bg-stone-100 text-stone-500 dark:bg-neutral-800 dark:text-neutral-400">
         {icon}
       </div>
       <p className="font-semibold">{title}</p>
