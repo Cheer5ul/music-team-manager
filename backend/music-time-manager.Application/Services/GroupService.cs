@@ -11,6 +11,7 @@ public interface IGroupService
     Task<ResultT<GroupSummary>> Get(Guid groupId, Guid actorId, CancellationToken ct = default);
     Task<ResultT<GroupSummary>> Create(string name, Guid actorId, CancellationToken ct = default);
     Task<Result> Rename(Guid groupId, string name, Guid actorId, CancellationToken ct = default);
+    Task<Result> Delete(Guid groupId, Guid actorId, CancellationToken ct = default);
     Task<ResultT<List<GroupMember>>> GetMembers(Guid groupId, Guid actorId, CancellationToken ct = default);
     Task<Result> RemoveMember(Guid groupId, Guid userId, Guid actorId, CancellationToken ct = default);
     Task<ResultT<List<InviteCode>>> GetInvites(Guid groupId, Guid actorId, CancellationToken ct = default);
@@ -60,6 +61,15 @@ public class GroupService : IGroupService
         if (validation.IsFailure) return validation;
 
         await _groups.Rename(groupId, name.Trim(), ct);
+        return Result.Success;
+    }
+
+    public async Task<Result> Delete(Guid groupId, Guid actorId, CancellationToken ct = default)
+    {
+        var access = await EnsureOwner(groupId, actorId, ct);
+        if (access.IsFailure) return access;
+
+        await _groups.Delete(groupId, ct);
         return Result.Success;
     }
 

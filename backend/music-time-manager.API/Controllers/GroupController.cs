@@ -57,6 +57,15 @@ public class GroupController : ControllerBase
         return Ok();
     }
 
+    /// <summary>Owner deletes the group and everything in it.</summary>
+    [HttpDelete("{groupId:guid}")]
+    public async Task<ActionResult> Delete(Guid groupId, CancellationToken ct)
+    {
+        var result = await _groupService.Delete(groupId, ActorId, ct);
+        if (result.IsFailure) return _failureHandler.HandleFailure(result, HttpContext);
+        return Ok();
+    }
+
     [HttpGet("{groupId:guid}/members")]
     public async Task<ActionResult<List<GroupMemberResponse>>> GetMembers(Guid groupId, CancellationToken ct)
     {

@@ -11,6 +11,8 @@ public interface IGroupRepository
     Task<GroupRole?> GetRole(Guid groupId, Guid userId, CancellationToken ct);
     Task Create(Group group, CancellationToken ct);
     Task Rename(Guid groupId, string name, CancellationToken ct);
+    /// <summary>Removes the group with its members, invites and all its tasks.</summary>
+    Task Delete(Guid groupId, CancellationToken ct);
 
     Task<List<GroupMember>> GetMembers(Guid groupId, CancellationToken ct);
     Task<int> CountOwners(Guid groupId, CancellationToken ct);

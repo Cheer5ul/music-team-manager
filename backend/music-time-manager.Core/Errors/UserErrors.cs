@@ -1,4 +1,4 @@
-﻿namespace music_time_manager.Core.Errors.User;
+namespace music_time_manager.Core.Errors.User;
 
 public static class UserErrors
 {
@@ -12,6 +12,7 @@ public static class UserErrors
         public const string IncorrectCurrentPassword = "User.IncorrectCurrentPassword";
         public const string AccessDenied = "User.AccessDenied";
         public const string CannotChangeOwnStatus = "User.CannotChangeOwnStatus";
+        public const string CannotChangeAdminStatus = "User.CannotChangeAdminStatus";
     }
     public static Error InvalidUsername(string username) => 
         new Error(Codes.InvalidUsername,
@@ -56,6 +57,11 @@ public static class UserErrors
         new Error(Codes.AccessDenied,
             "Access to this account is denied.",
             ErrorType.Forbidden);
+
+    public static Error CannotChangeAdminStatus() =>
+        new Error(Codes.CannotChangeAdminStatus,
+            "A site admin cannot be rejected or banned.",
+            ErrorType.Validation);
 
     public static Error CannotChangeOwnStatus() =>
         new Error(Codes.CannotChangeOwnStatus,

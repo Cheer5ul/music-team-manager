@@ -17,6 +17,7 @@ using music_time_manager.Persistence;
 using music_time_manager.API.Authorization;
 using music_time_manager.API.Extensions;
 using music_time_manager.Persistence.Repositories;
+using music_time_manager.API.Middlewares;
 using music_time_manager.API.Middlewares.ExceptionHandlers;
 using music_time_manager.Application.Interfaces.Services;
 using music_time_manager.Infrastructure.Notifications;
@@ -122,7 +123,7 @@ builder.Services.AddRateLimiter(options =>
             await context.HttpContext.Response.WriteAsJsonAsync(problemDetails, cancellationToken: token);
         }
     };
-    
+
     options.AddPolicy("per-user", (httpContext =>
     {
         if (!rateLimitingEnabled) return RateLimitPartition.GetNoLimiter("disabled");
@@ -136,11 +137,11 @@ builder.Services.AddRateLimiter(options =>
                 _ => new TokenBucketRateLimiterOptions()
                 {
                     TokenLimit = 20,
-                    TokensPerPeriod = 10, 
+                    TokensPerPeriod = 10,
                     ReplenishmentPeriod = TimeSpan.FromMinutes(1)
                 });
         }
-        
+
         return RateLimitPartition.GetFixedWindowLimiter(
             "anonymous",
             _ => new FixedWindowRateLimiterOptions()
@@ -149,7 +150,7 @@ builder.Services.AddRateLimiter(options =>
                 Window = TimeSpan.FromSeconds(10)
             });
     }));
-    
+
     options.AddPolicy("get-stats", (httpContext =>
     {
         if (!rateLimitingEnabled) return RateLimitPartition.GetNoLimiter("disabled");
@@ -163,11 +164,11 @@ builder.Services.AddRateLimiter(options =>
                 _ => new TokenBucketRateLimiterOptions()
                 {
                     TokenLimit = 40,
-                    TokensPerPeriod = 15, 
+                    TokensPerPeriod = 15,
                     ReplenishmentPeriod = TimeSpan.FromMinutes(1)
                 });
         }
-        
+
         return RateLimitPartition.GetFixedWindowLimiter(
             "anonymous",
             _ => new FixedWindowRateLimiterOptions()
@@ -176,7 +177,7 @@ builder.Services.AddRateLimiter(options =>
                 Window = TimeSpan.FromSeconds(10)
             });
     }));
-    
+
     // Invite codes must not be brute-forced: few attempts per user.
     options.AddPolicy("join", httpContext => !rateLimitingEnabled
         ? RateLimitPartition.GetNoLimiter("disabled")
@@ -194,8 +195,8 @@ builder.Services.AddRateLimiter(options =>
             httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
             _ => new FixedWindowRateLimiterOptions
             {
-                PermitLimit = 5,
-                Window = TimeSpan.FromSeconds(10)
+                PermitLimit = 10,
+                Window = TimeSpan.FromMinutes(1)
             }));
 });
 
@@ -206,7 +207,7 @@ builder.Services.AddCors(options =>
     options.AddPolicy("frontend", policy =>
     {
         policy.WithOrigins(
-                "http://127.0.0.1:5173", 
+                "http://127.0.0.1:5173",
                 "http://localhost:5173",
                 "https://music-time-manager-1.onrender.com")
             .AllowAnyHeader()
@@ -264,7 +265,7 @@ if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
     app.UseSwaggerUI();
-    
+
 }
 app.UseExceptionHandler();
 app.UseHttpsRedirection();
@@ -278,6 +279,8 @@ app.UseCookiePolicy(new CookiePolicyOptions()
 app.UseRouting();
 
 app.UseCors("frontend");
+
+app.UseMiddleware<CsrfHeaderMiddleware>();
 
 app.UseAuthentication();
 app.UseAuthorization();

@@ -65,6 +65,12 @@ public class GroupRepository : IGroupRepository
             .ExecuteUpdateAsync(s => s.SetProperty(g => g.Name, name), ct);
     }
 
+    public async Task Delete(Guid groupId, CancellationToken ct)
+    {
+        // Database cascades take members, invites, tasks, subtasks and assignments with it.
+        await _dbContext.Groups.Where(g => g.Id == groupId).ExecuteDeleteAsync(ct);
+    }
+
     public async Task<List<GroupMember>> GetMembers(Guid groupId, CancellationToken ct)
     {
         return await _dbContext.GroupMembers

@@ -16,6 +16,7 @@ public class UserService : IUserService
     private readonly IJwtProvider _jwtProvider;
     private readonly ITelegramNotificationSender _tgNotificationSender;
     private readonly IGroupRepository _groupRepository;
+    private static string? _dummyHash;
 
     public UserService(IUserRepository userRepository,
         IPasswordHasher passwordHasher,
@@ -54,7 +55,13 @@ public class UserService : IUserService
     public async Task<ResultT<string>> Login(string username, string password, CancellationToken ct = default)
     {
         var user = await _userRepository.GetByUsername(username, ct);
-        if (user == null) return ResultT<string>.Failures([UserErrors.DoesNotExist(username)]);
+        if (user == null)
+        {
+            // Hash anyway so response time does not reveal which usernames exist.
+            _dummyHash ??= _passwordHasher.Generate(Guid.NewGuid().ToString());
+            _passwordHasher.Verify(password, _dummyHash);
+            return ResultT<string>.Failures([UserErrors.FailedToLogin()]);
+        }
 
         var result = _passwordHasher.Verify(password, user.PasswordHash);
 
@@ -154,6 +161,7 @@ public class UserService : IUserService
 
         var user = await _userRepository.GetById(userId, ct);
         if (user is null) return Result.Failures([UserErrors.DoesNotExist(userId)]);
+        if (user.IsSiteAdmin) return Result.Failures([UserErrors.CannotChangeAdminStatus()]);
 
         await _userRepository.UpdateStatus(userId, status, ct);
         return Result.Success;
