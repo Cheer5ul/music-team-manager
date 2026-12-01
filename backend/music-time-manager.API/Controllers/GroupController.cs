@@ -71,7 +71,7 @@ public class GroupController : ControllerBase
     {
         var result = await _groupService.GetMembers(groupId, ActorId, ct);
         if (result.IsFailure) return _failureHandler.HandleFailure(result, HttpContext);
-        return Ok(result.Value!.Select(m => new GroupMemberResponse(m.UserId, m.Username, m.Role, m.JoinedAt)).ToList());
+        return Ok(result.Value!.Select(m => new GroupMemberResponse(m.UserId, m.Username, m.Role, m.JoinedAt, m.AvatarVersion)).ToList());
     }
 
     /// <summary>Owner removes a member, or a member removes themselves (leave).</summary>

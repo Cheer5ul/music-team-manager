@@ -1,4 +1,4 @@
-﻿using music_time_manager.Core.Models;
+using music_time_manager.Core.Models;
 
 namespace music_time_manager.Persistence.Entities;
 
@@ -10,6 +10,7 @@ public class UserEntity
     public UserStatus Status { get; set; }
     public bool IsSiteAdmin { get; set; }
     public DateTime CreatedAt { get; set; }
+    public long? AvatarVersion { get; set; }
     public ICollection<TaskAssigneeEntity> TaskAssignees { get; set; } = new List<TaskAssigneeEntity>();
     public ICollection<SubtaskAssigneeEntity> SubtaskAssignees { get; set; } = new List<SubtaskAssigneeEntity>();
 }

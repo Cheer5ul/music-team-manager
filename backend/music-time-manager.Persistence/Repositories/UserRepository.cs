@@ -141,5 +141,39 @@ public class UserRepository : IUserRepository
     }
 
     private static User ToDomain(UserEntity u) =>
-        User.Reconstitute(u.Id, u.UserName, u.PasswordHash, u.Status, u.IsSiteAdmin, u.CreatedAt);
+        User.Reconstitute(u.Id, u.UserName, u.PasswordHash, u.Status, u.IsSiteAdmin, u.CreatedAt, u.AvatarVersion);
+
+    public async Task<long> SetAvatar(Guid userId, byte[] data, string contentType, CancellationToken ct)
+    {
+        var version = DateTime.UtcNow.Ticks;
+        var strategy = _dbContext.Database.CreateExecutionStrategy();
+        await strategy.ExecuteAsync(async () =>
+        {
+            await using var transaction = await _dbContext.Database.BeginTransactionAsync(ct);
+            await _dbContext.UserAvatars.Where(a => a.UserId == userId).ExecuteDeleteAsync(ct);
+            _dbContext.UserAvatars.Add(new UserAvatarEntity { UserId = userId, Data = data, ContentType = contentType });
+            await _dbContext.SaveChangesAsync(ct);
+            await _dbContext.Users.Where(u => u.Id == userId)
+                .ExecuteUpdateAsync(s => s.SetProperty(u => u.AvatarVersion, version), ct);
+            await transaction.CommitAsync(ct);
+        });
+        _dbContext.ChangeTracker.Clear();
+        return version;
+    }
+
+    public async Task RemoveAvatar(Guid userId, CancellationToken ct)
+    {
+        await _dbContext.UserAvatars.Where(a => a.UserId == userId).ExecuteDeleteAsync(ct);
+        await _dbContext.Users.Where(u => u.Id == userId)
+            .ExecuteUpdateAsync(s => s.SetProperty(u => u.AvatarVersion, (long?)null), ct);
+    }
+
+    public async Task<(byte[] Data, string ContentType)?> GetAvatar(Guid userId, CancellationToken ct)
+    {
+        var avatar = await _dbContext.UserAvatars.AsNoTracking()
+            .Where(a => a.UserId == userId)
+            .Select(a => new { a.Data, a.ContentType })
+            .FirstOrDefaultAsync(ct);
+        return avatar is null ? null : (avatar.Data, avatar.ContentType);
+    }
 }

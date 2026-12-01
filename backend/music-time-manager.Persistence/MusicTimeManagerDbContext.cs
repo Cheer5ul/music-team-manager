@@ -9,7 +9,7 @@ public class MusicTimeManagerDbContext : DbContext
     public MusicTimeManagerDbContext(DbContextOptions<MusicTimeManagerDbContext> options)
         : base(options) { }
     public MusicTimeManagerDbContext() { }
-    
+
     public DbSet<UserEntity> Users { get; set; }
     public DbSet<TaskEntity> Tasks { get; set; }
     public DbSet<SubtaskEntity> Subtasks { get; set; }
@@ -18,6 +18,7 @@ public class MusicTimeManagerDbContext : DbContext
     public DbSet<TelegramLinkEntity> TelegramLinks { get; set; }
     public DbSet<TelegramLinkTokenEntity> TelegramLinkTokens { get; set; }
     public DbSet<GroupEntity> Groups { get; set; }
+    public DbSet<UserAvatarEntity> UserAvatars { get; set; }
     public DbSet<GroupMemberEntity> GroupMembers { get; set; }
     public DbSet<InviteCodeEntity> InviteCodes { get; set; }
 
@@ -31,9 +32,14 @@ public class MusicTimeManagerDbContext : DbContext
         modelBuilder.ApplyConfiguration(new TelegramLinkEntityConfiguration());
         modelBuilder.ApplyConfiguration(new TelegramLinkTokenEntityConfiguration());
         modelBuilder.ApplyConfiguration(new GroupEntityConfiguration());
+        modelBuilder.Entity<UserAvatarEntity>(b =>
+        {
+            b.HasKey(a => a.UserId);
+            b.Property(a => a.ContentType).HasMaxLength(30).IsRequired();
+        });
         modelBuilder.ApplyConfiguration(new GroupMemberEntityConfiguration());
         modelBuilder.ApplyConfiguration(new InviteCodeEntityConfiguration());
-        
+
         base.OnModelCreating(modelBuilder);
     }
 }

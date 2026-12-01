@@ -134,10 +134,11 @@ builder.Services.AddRateLimiter(options =>
         {
             return RateLimitPartition.GetTokenBucketLimiter(
                 userId,
+                // Every screen loads several resources; 10 per minute made normal clicking hit 429.
                 _ => new TokenBucketRateLimiterOptions()
                 {
-                    TokenLimit = 20,
-                    TokensPerPeriod = 10,
+                    TokenLimit = 120,
+                    TokensPerPeriod = 60,
                     ReplenishmentPeriod = TimeSpan.FromMinutes(1)
                 });
         }

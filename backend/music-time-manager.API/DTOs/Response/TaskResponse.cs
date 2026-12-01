@@ -1,4 +1,5 @@
-﻿using CoreStatus = music_time_manager.Core.Models.Status;
+using music_time_manager.Core.Models;
+using CoreStatus = music_time_manager.Core.Models.Status;
 namespace music_time_manager.API.DTOs;
 
 public record TaskResponse(
@@ -12,5 +13,20 @@ public record TaskResponse(
     Guid CreatedBy,
     Guid? RecreatedFromTaskId,
     IReadOnlyList<UserResponseWithId> Assignees,
-    IReadOnlyList<SubtaskResponse> Subtasks
-    );
+    IReadOnlyList<SubtaskResponse> Subtasks,
+    // Set only where tasks of several groups are mixed (my tasks, calendar).
+    Guid? GroupId = null,
+    string? GroupName = null
+    )
+{
+    public static TaskResponse From(TaskWithAssignees item, Guid? groupId = null, string? groupName = null)
+    {
+        var t = item.Task;
+        var isOverdue = t.DueDate < DateTime.UtcNow && t.Status != CoreStatus.Done;
+        return new TaskResponse(t.Id, t.Title, t.Description, t.DueDate, t.CreatedAt, t.Status, isOverdue,
+            t.CreatedBy, t.RecreatedFromTaskId,
+            item.Assignees.Select(a => new UserResponseWithId(a.UserId, a.UserName ?? string.Empty)).ToList(),
+            t.SubTasks.Select(st => new SubtaskResponse(st.Id, st.Title, st.Status, isOverdue && st.Status != CoreStatus.Done, t.Id)).ToList(),
+            groupId, groupName);
+    }
+}

@@ -222,11 +222,33 @@ namespace music_time_manager.Persistence.Migrations
                     b.ToTable("TelegramLinks");
                 });
 
+            modelBuilder.Entity("music_time_manager.Persistence.Entities.UserAvatarEntity", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<byte[]>("Data")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("UserAvatars");
+                });
+
             modelBuilder.Entity("music_time_manager.Persistence.Entities.UserEntity", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
+
+                    b.Property<long?>("AvatarVersion")
+                        .HasColumnType("bigint");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -369,6 +391,17 @@ namespace music_time_manager.Persistence.Migrations
                     b.Navigation("Group");
 
                     b.Navigation("RecreatedFromTask");
+                });
+
+            modelBuilder.Entity("music_time_manager.Persistence.Entities.UserAvatarEntity", b =>
+                {
+                    b.HasOne("music_time_manager.Persistence.Entities.UserEntity", "User")
+                        .WithOne()
+                        .HasForeignKey("music_time_manager.Persistence.Entities.UserAvatarEntity", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("music_time_manager.Persistence.Entities.GroupEntity", b =>

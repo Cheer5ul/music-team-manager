@@ -43,26 +43,7 @@ public class TaskController : ControllerBase
         
         if(result.IsFailure) return _failureHandler.HandleFailure(result, HttpContext);
         
-        var now = DateTime.UtcNow;
-        var response = result.Value!
-            .Select(item =>
-            {
-                var t = item.Task;
-                var isOverdue = t.DueDate < now && t.Status != CoreStatus.Done;
-                return new TaskResponse(
-                    Id: t.Id,
-                    Title: t.Title,
-                    Description: t.Description,
-                    DueDate: t.DueDate,
-                    CreatedBy: t.CreatedBy,
-                    CreatedAt: t.CreatedAt,
-                    Status: t.Status,
-                    IsOverdue: isOverdue,
-                    RecreatedFromTaskId: t.RecreatedFromTaskId,
-                    Assignees: item.Assignees.Select(a => new UserResponseWithId(a.UserId, a.UserName)).ToList(),
-                    Subtasks: t.SubTasks.Select(st => new SubtaskResponse(st.Id, st.Title, st.Status, isOverdue && st.Status != CoreStatus.Done, t.Id)).ToList());
-            })
-            .ToList();
+        var response = result.Value!.Select(item => TaskResponse.From(item)).ToList();
         
         return Ok(response);
     }

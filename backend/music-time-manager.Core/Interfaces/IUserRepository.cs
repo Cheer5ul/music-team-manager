@@ -15,6 +15,10 @@ public interface IUserRepository
     Task<List<User>> GetByStatus(UserStatus? status, CancellationToken ct);
     Task<List<Guid>> GetSiteAdminIds(CancellationToken ct);
     Task UpdateStatus(Guid id, UserStatus status, CancellationToken ct);
+    /// <returns>The new avatar version.</returns>
+    Task<long> SetAvatar(Guid userId, byte[] data, string contentType, CancellationToken ct);
+    Task RemoveAvatar(Guid userId, CancellationToken ct);
+    Task<(byte[] Data, string ContentType)?> GetAvatar(Guid userId, CancellationToken ct);
     /// <summary>Makes the user a site admin and approves them. False unless exactly one user has this name.</summary>
     Task<bool> PromoteToSiteAdmin(string username, CancellationToken ct);
 }

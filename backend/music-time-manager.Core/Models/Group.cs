@@ -47,7 +47,7 @@ public class Group
 /// <summary>A group seen by one of its members.</summary>
 public record GroupSummary(Guid Id, string Name, GroupRole Role, int MemberCount, DateTime CreatedAt);
 
-public record GroupMember(Guid UserId, string Username, GroupRole Role, DateTime JoinedAt);
+public record GroupMember(Guid UserId, string Username, GroupRole Role, DateTime JoinedAt, long? AvatarVersion);
 
 public class InviteCode
 {

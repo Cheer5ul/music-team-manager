@@ -22,6 +22,8 @@ public interface ITaskRepository
     /// <remarks>
     /// The method does not check the validity and existence of the Task with given id.
     /// </remarks>
+    /// <summary>Tasks of every group the user is in; optionally only those assigned to them.</summary>
+    Task<List<ProjectTask>> GetTasksForUser(Guid userId, bool assignedOnly, CancellationToken ct = default);
     Task<(Core.Models.Task task, IReadOnlyList<TaskAssignee> assignees)> GetTask(
         Guid groupId, Guid taskId, CancellationToken ct = default);
     Task<(List<Subtask> subtasks, Dictionary<Guid, DateTime> dateTimes)> GetSubTasks(

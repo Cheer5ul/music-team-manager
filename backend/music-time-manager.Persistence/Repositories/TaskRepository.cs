@@ -73,6 +73,31 @@ public class TaskRepository : ITaskRepository
         return tasks;
     }
 
+    public async Task<List<ProjectTask>> GetTasksForUser(Guid userId, bool assignedOnly, CancellationToken ct = default)
+    {
+        // Membership is the filter: tasks of groups the user left never show up.
+        var query = _dbContext.Tasks.AsNoTracking()
+            .Where(t => t.Group != null && t.Group.Members.Any(m => m.UserId == userId));
+        if (assignedOnly) query = query.Where(t => t.TaskAssignees.Any(ta => ta.UserId == userId));
+
+        var entities = await query
+            .Include(t => t.Group)
+            .Include(t => t.SubtaskEntities)
+            .Include(t => t.TaskAssignees).ThenInclude(ta => ta.User)
+            .AsSplitQuery()
+            .OrderBy(t => t.DueDate)
+            .ToListAsync(ct);
+
+        return entities.Select(te => new ProjectTask(
+            new TaskWithAssignees(
+                Core.Models.Task.Reconstitute(te.Id, te.Title, te.DueDate, te.CreatedAt, te.Status, te.CreatedBy,
+                    te.SubtaskEntities.Select(s => Subtask.Reconstitute(s.Id, s.Title, s.Status, s.TaskId)).ToList(),
+                    te.Description, te.RecreatedFromTaskId),
+                te.TaskAssignees.Select(ta => TaskAssignee.Reconstitute(ta.TaskId, ta.UserId, ta.User.UserName)).ToList()),
+            te.GroupId!.Value,
+            te.Group!.Name)).ToList();
+    }
+
     public async Task<(Core.Models.Task task, IReadOnlyList<TaskAssignee> assignees)> GetTask(
         Guid groupId, Guid taskId, CancellationToken ct = default)
     {

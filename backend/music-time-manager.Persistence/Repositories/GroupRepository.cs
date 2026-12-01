@@ -78,7 +78,7 @@ public class GroupRepository : IGroupRepository
             .Where(m => m.GroupId == groupId)
             // Role is stored as text, so sort by an explicit rank: owners first.
             .OrderBy(m => m.Role == GroupRole.Owner ? 0 : 1).ThenBy(m => m.JoinedAt)
-            .Select(m => new GroupMember(m.UserId, m.User.UserName, m.Role, m.JoinedAt))
+            .Select(m => new GroupMember(m.UserId, m.User.UserName, m.Role, m.JoinedAt, m.User.AvatarVersion))
             .ToListAsync(ct);
     }
 

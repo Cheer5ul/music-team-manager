@@ -35,7 +35,7 @@ public class AdminController : ControllerBase
         if (result.IsFailure) return _failureHandler.HandleFailure(result, HttpContext);
 
         return Ok(result.Value!.Select(u =>
-            new AdminUserResponse(u.Id, u.UserName, u.Status, u.IsSiteAdmin, u.CreatedAt)).ToList());
+            new AdminUserResponse(u.Id, u.UserName, u.Status, u.IsSiteAdmin, u.CreatedAt, u.AvatarVersion)).ToList());
     }
 
     [HttpPost("users/{id:guid}/approve")]

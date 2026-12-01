@@ -23,6 +23,50 @@ public class UserController : ControllerBase
         _failureHandler = failureHandler;
     }
 
+    /// <summary>Upload or replace your avatar (multipart field "file").</summary>
+    [Authorize]
+    [HttpPut("me/avatar")]
+    [EnableRateLimiting("per-user")]
+    [RequestSizeLimit(1024 * 1024)]
+    public async Task<ActionResult<AvatarResponse>> SetAvatar(IFormFile file, CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        if (userId is null) return Unauthorized();
+
+        using var buffer = new MemoryStream();
+        await file.OpenReadStream().CopyToAsync(buffer, ct);
+        var result = await _userService.SetAvatar(userId.Value, buffer.ToArray(), ct);
+        if (result.IsFailure) return _failureHandler.HandleFailure(result, HttpContext);
+
+        return Ok(new AvatarResponse(result.Value));
+    }
+
+    [Authorize]
+    [HttpDelete("me/avatar")]
+    [EnableRateLimiting("per-user")]
+    public async Task<ActionResult> RemoveAvatar([FromServices] music_time_manager.Persistence.Repositories.IUserRepository users,
+        CancellationToken ct)
+    {
+        var userId = User.GetUserId();
+        if (userId is null) return Unauthorized();
+        await users.RemoveAvatar(userId.Value, ct);
+        return Ok();
+    }
+
+    /// <summary>Avatar image. URLs carry ?v=version, so the browser may cache them for good.</summary>
+    [Authorize]
+    [HttpGet("{id:guid}/avatar")]
+    public async Task<ActionResult> GetAvatar(Guid id,
+        [FromServices] music_time_manager.Persistence.Repositories.IUserRepository users, CancellationToken ct)
+    {
+        var avatar = await users.GetAvatar(id, ct);
+        if (avatar is null) return NotFound();
+
+        Response.Headers.CacheControl = "private, max-age=31536000, immutable";
+        Response.Headers["X-Content-Type-Options"] = "nosniff";
+        return File(avatar.Value.Data, avatar.Value.ContentType);
+    }
+
     [Authorize]
     [HttpGet("{id:guid}")]
     [EnableRateLimiting("per-user")]

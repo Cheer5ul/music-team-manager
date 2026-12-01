@@ -155,6 +155,15 @@ public class UserService : IUserService
         return ResultT<List<User>>.Success(await _userRepository.GetByStatus(status, ct));
     }
 
+    public async Task<ResultT<long>> SetAvatar(Guid userId, byte[] data, CancellationToken ct = default)
+    {
+        // Trust the bytes, not the client's content type: only real images get stored.
+        var contentType = data.Length is > 0 and <= User.MAX_AVATAR_BYTES ? User.DetectImageType(data) : null;
+        if (contentType is null) return ResultT<long>.Failures([UserErrors.InvalidAvatar()]);
+
+        return ResultT<long>.Success(await _userRepository.SetAvatar(userId, data, contentType, ct));
+    }
+
     public async Task<Result> SetStatus(Guid actorId, Guid userId, UserStatus status, CancellationToken ct = default)
     {
         if (actorId == userId) return Result.Failures([UserErrors.CannotChangeOwnStatus()]);
