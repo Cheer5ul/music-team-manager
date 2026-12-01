@@ -8,6 +8,8 @@ namespace music_time_manager.Tests;
 public class TaskTests(ApiFactory factory)
 {
     private record MeResponse(Guid Id, string Username);
+    private record Named(Guid Id, string? Username, string? Title);
+    private record ListedTask(Guid Id, List<Named> Assignees, List<Named> Subtasks);
     private record TaskItem(Guid Id, string Title, string? Description, string Status, Guid CreatedBy, bool IsOverdue);
 
     [Fact]
@@ -30,6 +32,13 @@ public class TaskTests(ApiFactory factory)
 
         var details = await client.GetFromJsonAsync<TaskItem>($"{g}/tasks/{task.Id}");
         Assert.Equal("First pass", details!.Description);
+
+        // The list shows assignees and subtasks, not only the details view.
+        await client.PutAsJsonAsync($"{g}/tasks/{task.Id}/assignees", new { userIds = new[] { me.Id } });
+        await client.PostAsJsonAsync($"{g}/tasks/{task.Id}/subtasks", new { title = "Vocals" });
+        var listed = (await client.GetFromJsonAsync<List<ListedTask>>($"{g}/tasks"))!.Single();
+        Assert.Equal(me.Id, Assert.Single(listed.Assignees).Id);
+        Assert.Equal("Vocals", Assert.Single(listed.Subtasks).Title);
     }
 
     [Fact]

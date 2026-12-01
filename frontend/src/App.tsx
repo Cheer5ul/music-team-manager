@@ -4,9 +4,9 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { AppShell, ThemeInitializer, ThemeToaster } from "./components";
 import { LoginPage, RegisterPage, TasksPage, TodayPage } from "./pages";
-import { AdminPage, BlockedScreen, PendingScreen, TeamPage, WelcomePage } from "./group-pages";
+import { AdminPage, BlockedScreen, OfflineScreen, PendingScreen, TeamPage, WelcomePage } from "./group-pages";
 import { CreateTaskModal } from "./task-modals";
-import { lastGroup, rememberGroup, useGroupsQuery, useMeQuery } from "./api/hooks";
+import { isUnauthorized, lastGroup, rememberGroup, useGroupsQuery, useMeQuery } from "./api/hooks";
 
 function Loading() {
   const { t } = useTranslation();
@@ -20,17 +20,21 @@ function Loading() {
 /** Signed in and approved, otherwise the matching screen. */
 function SessionGate() {
   const session = useMeQuery();
+  // Keep showing the app while a background refetch fails; a server restart is not a logout.
+  if (session.data) {
+    if (session.data.status === "Pending") return <PendingScreen />;
+    if (session.data.status !== "Approved") return <BlockedScreen />;
+    return <Outlet />;
+  }
   if (session.isPending) return <Loading />;
-  if (session.isError) return <Navigate to="/login" replace />;
-  if (session.data.status === "Pending") return <PendingScreen />;
-  if (session.data.status !== "Approved") return <BlockedScreen />;
-  return <Outlet />;
+  if (isUnauthorized(session.error)) return <Navigate to="/login" replace />;
+  return <OfflineScreen onRetry={() => session.refetch()} />;
 }
 
 function PublicRoute({ children }: { children: React.ReactNode }) {
   const session = useMeQuery();
   if (session.isPending) return <Loading />;
-  return session.isSuccess ? <Navigate to="/" replace /> : <>{children}</>;
+  return session.data ? <Navigate to="/" replace /> : <>{children}</>;
 }
 
 /** "/" opens the last group, the first group, or onboarding when there is none. */

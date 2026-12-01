@@ -17,6 +17,7 @@ import {
   Plus,
   RefreshCw,
   ShieldX,
+  WifiOff,
   Trash2,
   UserMinus,
   Users,
@@ -97,6 +98,20 @@ export function PendingScreen() {
   );
 }
 
+export function OfflineScreen({ onRetry }: { onRetry: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <CenteredScreen icon={<WifiOff size={26} />} title={t("offline.title")}>
+      <p>{t("offline.text")}</p>
+      <div className="mt-8 flex justify-center">
+        <Button variant="secondary" icon={<RefreshCw size={15} />} onClick={onRetry}>
+          {t("common.retry")}
+        </Button>
+      </div>
+    </CenteredScreen>
+  );
+}
+
 export function BlockedScreen() {
   const { t } = useTranslation();
   return (
@@ -160,6 +175,11 @@ export function WelcomePage() {
             </div>
             {t("appName")}
           </div>
+          {me.data?.isSiteAdmin && (
+            <Link to="/admin" className="ml-auto mr-4 text-sm font-medium text-violet-700 hover:underline dark:text-violet-300">
+              {t("admin.title")}
+            </Link>
+          )}
           {hasGroups ? (
             <Link to="/" className="inline-flex items-center gap-1.5 text-sm text-stone-500 hover:text-stone-900 dark:hover:text-neutral-100">
               <ArrowLeft size={15} /> {t("welcome.back")}
@@ -238,15 +258,18 @@ function InvitesCard({ groupName }: { groupName: string }) {
   const revoke = useRevokeInviteMutation();
 
   const copy = async (invite: Invite) => {
-    await navigator.clipboard.writeText(
-      t("team.inviteMessage", { group: groupName, code: invite.code, url: window.location.origin }),
-    );
-    toast.success(t("team.copied"));
+    try {
+      await navigator.clipboard.writeText(
+        t("team.inviteMessage", { group: groupName, code: invite.code, url: window.location.origin }),
+      );
+      toast.success(t("team.copied"));
+    } catch {
+      toast.info(t("team.copyFailed", { code: invite.code }));
+    }
   };
   const make = async (body: { maxUses?: number }) => {
     try {
-      const invite = await create.mutateAsync(body);
-      await copy(invite).catch(() => undefined);
+      await copy(await create.mutateAsync(body));
     } catch (error) {
       toast.error(getApiErrorMessage(error));
     }
@@ -259,7 +282,7 @@ function InvitesCard({ groupName }: { groupName: string }) {
           <h2 className="font-semibold">{t("team.inviteTitle")}</h2>
           <p className="mt-1 text-sm text-stone-500 dark:text-neutral-400">{t("team.inviteText")}</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex shrink-0 gap-2 whitespace-nowrap">
           <Button onClick={() => make({})} disabled={create.isPending} icon={<Plus size={15} />}>
             {t("team.newCode")}
           </Button>
@@ -349,16 +372,19 @@ function MemberRow({
         <Stat label={t("team.done")} value={stats.data?.completedTasks} />
         <Stat label={t("team.missed")} value={stats.data?.missedTasks} warn />
       </div>
-      {canRemove && (
-        <Button
-          variant="ghost"
-          className="px-2.5 py-1.5"
-          onClick={onRemove}
-          icon={isMe ? <LogOut size={14} /> : <UserMinus size={14} />}
-        >
-          {isMe ? t("team.leave") : t("team.remove")}
-        </Button>
-      )}
+      {/* Fixed width keeps the stat columns aligned across rows. */}
+      <div className="sm:w-28 sm:text-right">
+        {canRemove && (
+          <Button
+            variant="ghost"
+            className="px-2.5 py-1.5"
+            onClick={onRemove}
+            icon={isMe ? <LogOut size={14} /> : <UserMinus size={14} />}
+          >
+            {isMe ? t("team.leave") : t("team.remove")}
+          </Button>
+        )}
+      </div>
     </div>
   );
 }

@@ -129,7 +129,8 @@
     "rename": "Rename group",
     "leaveConfirm": "Leave \"{{group}}\"? You will be unassigned from its tasks.",
     "removeConfirm": "Remove {{name}} from the group? They will be unassigned from its tasks.",
-    "askOwner": "To invite someone, ask the group owner for a code."
+    "askOwner": "To invite someone, ask the group owner for a code.",
+    "copyFailed": "Code {{code}} created. Copy it manually: the browser blocked the clipboard."
   },
   "task": {
     "new": "New task",
@@ -162,7 +163,8 @@
     "members_one": "{{count}} member",
     "members_other": "{{count}} members",
     "create": "Create group",
-    "joinByCode": "Join with a code"
+    "joinByCode": "Join with a code",
+    "switch": "Switch group"
   },
   "pending": {
     "title": "Almost there, {{name}}!",
@@ -216,5 +218,9 @@
       "ban": "{{name}} blocked"
     },
     "badge": "admin"
+  },
+  "offline": {
+    "title": "Cannot reach the server",
+    "text": "The server is not responding. It may be waking up, which takes up to a minute. Try again shortly."
   }
 }

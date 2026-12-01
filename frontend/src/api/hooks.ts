@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "react-router-dom";
+import axios from "axios";
 import { getMe, login, logout, register, type Credentials } from "./auth";
 import {
   assignTaskUsers,
@@ -46,6 +47,9 @@ const LAST_GROUP_KEY = "last_group";
 export const rememberGroup = (id: string) => localStorage.setItem(LAST_GROUP_KEY, id);
 export const lastGroup = () => localStorage.getItem(LAST_GROUP_KEY);
 
+export const isUnauthorized = (error: unknown) =>
+  axios.isAxiosError(error) && error.response?.status === 401;
+
 const meKey = ["auth", "me"] as const;
 const groupsKey = ["groups"] as const;
 const tasksKey = (g: string) => ["groups", g, "tasks"] as const;
@@ -57,7 +61,9 @@ export const useMeQuery = () =>
   useQuery({
     queryKey: meKey,
     queryFn: getMe,
-    retry: false,
+    // 401 means signed out; anything else (server waking up, network) is worth retrying.
+    retry: (count, error) => !isUnauthorized(error) && count < 5,
+    retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, 10_000),
     staleTime: 60_000,
     // A pending account checks back on its own, so approval shows up without a reload.
     refetchInterval: (query) => (query.state.data?.status === "Pending" ? 15_000 : false),

@@ -28,7 +28,7 @@ public class TaskService : ITaskService
         _tgNotificationSender = tgNotificationSender;
     }
 
-    public async Task<ResultT<List<Task>>> GetTasks(
+    public async Task<ResultT<List<TaskWithAssignees>>> GetTasks(
         Guid groupId,
         Status? status,
         bool? isOverdue,
@@ -50,7 +50,7 @@ public class TaskService : ITaskService
             hasAssignees,
             ct);
 
-        return ResultT<List<Task>>.Success(tasks);
+        return ResultT<List<TaskWithAssignees>>.Success(tasks);
     }
 
     public async Task<ResultT<(Task task, IReadOnlyList<TaskAssignee> assignees)>> GetTask(

@@ -30,7 +30,7 @@ import { setAppLanguage } from "./i18n";
 import { apiClient, getApiErrorMessage } from "./api/client";
 import { AnimatePresence, motion } from "framer-motion";
 import axios from "axios";
-import { useAdminUsersQuery, useGroupsQuery, useLogoutMutation, useMeQuery } from "./api/hooks";
+import { lastGroup, useAdminUsersQuery, useGroupsQuery, useLogoutMutation, useMeQuery } from "./api/hooks";
 
 export function Button({
   className,
@@ -231,6 +231,7 @@ export function GroupSwitcher({ groupId }: { groupId?: string }) {
         type="button"
         aria-haspopup="menu"
         aria-expanded={open}
+        aria-label={t("groups.switch")}
         onClick={() => setOpen((v) => !v)}
         className="focus-ring flex w-full items-center gap-2.5 rounded-lg border border-stone-200 bg-white px-2.5 py-2 text-left text-sm transition hover:bg-stone-50 dark:border-neutral-700 dark:bg-neutral-900 dark:hover:bg-neutral-800"
       >
@@ -350,7 +351,10 @@ function UserMenu() {
 
 export function AppShell() {
   const { t } = useTranslation();
-  const groupId = useMatch("/g/:groupId/*")?.params.groupId;
+  const groups = useGroupsQuery();
+  const routeGroupId = useMatch("/g/:groupId/*")?.params.groupId;
+  // Outside a group (e.g. /admin) keep the last group's navigation, if it is still ours.
+  const groupId = routeGroupId ?? groups.data?.find((g) => g.id === lastGroup())?.id;
   const me = useMeQuery();
   const isAdmin = Boolean(me.data?.isSiteAdmin);
   const [notificationModal, setNotificationModal] = useState(false);
@@ -493,6 +497,7 @@ export function AppShell() {
                 {groupId && (
                   <Button
                     className="shrink-0"
+                    aria-label={t("task.new")}
                     onClick={openCreate}
                     icon={<Plus size={16} />}
                   >

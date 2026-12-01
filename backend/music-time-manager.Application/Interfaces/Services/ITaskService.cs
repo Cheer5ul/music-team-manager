@@ -6,7 +6,7 @@ namespace music_time_manager.Application.Services;
 
 public interface ITaskService
 {
-    Task<ResultT<List<Task>>> GetTasks(
+    Task<ResultT<List<TaskWithAssignees>>> GetTasks(
         Guid groupId,
         Status? status,
         bool? isOverdue,

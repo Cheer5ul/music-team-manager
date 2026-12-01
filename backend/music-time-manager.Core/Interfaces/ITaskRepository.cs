@@ -9,7 +9,7 @@ namespace music_time_manager.Persistence.Repositories;
 /// </remarks>
 public interface ITaskRepository
 {
-    Task<List<Core.Models.Task>> GetTasks(
+    Task<List<TaskWithAssignees>> GetTasks(
         Guid groupId,
         Status? status,
         bool? isOverdue,

@@ -14,7 +14,7 @@ public class TaskRepository : ITaskRepository
         _dbContext = dbContext;
     }
 
-    public async Task<List<Core.Models.Task>> GetTasks(
+    public async Task<List<TaskWithAssignees>> GetTasks(
         Guid groupId,
         Status? status,
         bool? isOverdue,
@@ -48,19 +48,26 @@ public class TaskRepository : ITaskRepository
                 : query.Where(t => !t.TaskAssignees.Any());
 
 
-        var taskEntities = await query.ToListAsync(ct);
+        // Lists show who works on a task and subtask progress, so load both in the same query.
+        var taskEntities = await query
+            .Include(t => t.SubtaskEntities)
+            .Include(t => t.TaskAssignees).ThenInclude(ta => ta.User)
+            .AsSplitQuery()
+            .ToListAsync(ct);
 
         var tasks = taskEntities
-            .Select(te => Core.Models.Task.Reconstitute(
-                te.Id,
-                te.Title,
-                te.DueDate,
-                te.CreatedAt,
-                te.Status,
-                te.CreatedBy,
-                new List<Subtask>(),
-                te.Description,
-                te.RecreatedFromTaskId))
+            .Select(te => new TaskWithAssignees(
+                Core.Models.Task.Reconstitute(
+                    te.Id,
+                    te.Title,
+                    te.DueDate,
+                    te.CreatedAt,
+                    te.Status,
+                    te.CreatedBy,
+                    te.SubtaskEntities.Select(s => Subtask.Reconstitute(s.Id, s.Title, s.Status, s.TaskId)).ToList(),
+                    te.Description,
+                    te.RecreatedFromTaskId),
+                te.TaskAssignees.Select(ta => TaskAssignee.Reconstitute(ta.TaskId, ta.UserId, ta.User.UserName)).ToList()))
             .ToList();
 
         return tasks;
