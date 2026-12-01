@@ -1,6 +1,7 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Lock, X } from "lucide-react";
+import { DueDatePicker } from "./date-picker";
 import { AnimatePresence, motion } from "framer-motion";
 import { Avatar, Button, Card, Input } from "./components";
 import { getApiErrorMessage } from "./api/client";
@@ -93,7 +94,7 @@ function CreateTaskForm({ personal, initialDue, assignMe, projectName, onDone }:
   const create = useCreateTaskMutation();
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [dueDate, setDueDate] = useState(() => toLocalInput(initialDue));
+  const [dueDate, setDueDate] = useState<Date>(initialDue);
   // Outside a project page the author is the natural assignee, so the task lands in "my tasks".
   const [assigneeIds, setAssigneeIds] = useState<string[]>(assignMe && me.data ? [me.data.id] : []);
   const submit = async (event: FormEvent) => {
@@ -103,7 +104,7 @@ function CreateTaskForm({ personal, initialDue, assignMe, projectName, onDone }:
         task: {
           title: title.trim(),
           description: description.trim() || undefined,
-          dueDate: new Date(dueDate).toISOString(),
+          dueDate: dueDate.toISOString(),
         },
         assigneeIds: personal && me.data ? [me.data.id] : assigneeIds,
       });
@@ -113,16 +114,18 @@ function CreateTaskForm({ personal, initialDue, assignMe, projectName, onDone }:
   };
   return (
     <form onSubmit={submit} className="space-y-4">
-      <Input
-        autoFocus
-        value={title}
-        onChange={(e) => setTitle(e.target.value)}
-        placeholder={t("task.titlePlaceholder")}
-        aria-label={t("common.title")}
-        className="border-0 bg-transparent px-0 text-lg font-medium shadow-none focus:border-0 focus:ring-0"
-        maxLength={200}
-        required
-      />
+      <label className="block text-sm font-medium">
+        {t("common.title")}
+        <Input
+          autoFocus
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          placeholder={t("task.titlePlaceholder")}
+          className="mt-1.5 text-base"
+          maxLength={200}
+          required
+        />
+      </label>
       <textarea
         value={description}
         onChange={(e) => setDescription(e.target.value)}
@@ -131,10 +134,10 @@ function CreateTaskForm({ personal, initialDue, assignMe, projectName, onDone }:
         className="focus-ring min-h-20 w-full resize-y rounded-xl border border-stone-200 bg-stone-50/60 px-3 py-2.5 text-sm placeholder:text-stone-400 dark:border-neutral-800 dark:bg-neutral-950"
         maxLength={2000}
       />
-      <label className="block text-sm font-medium">
-        {t("common.dueDate")}
-        <Input value={dueDate} onChange={(e) => setDueDate(e.target.value)} className="mt-1.5" type="datetime-local" required />
-      </label>
+      <div>
+        <p className="mb-1.5 text-sm font-medium">{t("common.dueDate")}</p>
+        <DueDatePicker value={dueDate} onChange={setDueDate} />
+      </div>
       {!personal && <AssigneePicker value={assigneeIds} onChange={setAssigneeIds} />}
       {create.isError && <p className="text-sm text-red-700">{getApiErrorMessage(create.error)}</p>}
       <div className="flex justify-end gap-2 pt-1">

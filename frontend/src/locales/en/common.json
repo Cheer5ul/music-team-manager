@@ -187,7 +187,9 @@
     "completedToast": "\"{{title}}\" done",
     "undo": "Undo",
     "createdPersonal": "Added to personal tasks",
-    "createdIn": "Task created in \"{{project}}\""
+    "createdIn": "Task created in \"{{project}}\"",
+    "confirmDoneTitle": "Mark the task as done?",
+    "confirmDoneButton": "Yes, done"
   },
   "errors": {
     "load": "Loading failed. Please refresh the page.",
@@ -370,5 +372,12 @@
     "all": "All tasks",
     "free": "No tasks: a free day.",
     "addOnDay": "Task on this day"
+  },
+  "date": {
+    "today": "Today",
+    "tomorrow": "Tomorrow",
+    "in3days": "In 3 days",
+    "inWeek": "In a week",
+    "time": "Time"
   }
 }

@@ -8,6 +8,7 @@ import { AvatarGroup, Card } from "./components";
 import { useQueryClient } from "@tanstack/react-query";
 import { GroupProvider, useGroupId, useMembersQuery, usePersonalQuery, useTaskStatusMutation } from "./api/hooks";
 import { updateTaskStatus } from "./api/tasks";
+import { useConfirm } from "./confirm";
 import { cn, colorFor, dueLabel } from "./lib";
 import type { Task, TaskStatus } from "./types";
 import { RecreateTaskModal } from "./task-modals";
@@ -60,7 +61,11 @@ function TaskRowInner({ task, showProject, onOpen, onRecreate }: RowProps) {
   const next: TaskStatus | null = task.status === "ToDo" ? "InProgress" : task.status === "InProgress" ? "Done" : null;
   const queryClient = useQueryClient();
   const groupId = useGroupId();
-  const setStatus = (status: TaskStatus) => {
+  const confirm = useConfirm();
+  const setStatus = async (status: TaskStatus) => {
+    // Explicit question first (like logout), undo toast as a second safety net.
+    if (status === "Done" && !(await confirm({ title: t("task.confirmDoneTitle"), text: task.title ?? undefined, confirmLabel: t("task.confirmDoneButton") })))
+      return;
     const previous = task.status;
     // The row may already be gone (done tasks leave the list), so undo talks to the API directly.
     const undo = async () => {
@@ -99,7 +104,7 @@ function TaskRowInner({ task, showProject, onOpen, onRecreate }: RowProps) {
           disabled={mutation.isPending}
           onClick={(e) => {
             e.stopPropagation();
-            setStatus(done ? "ToDo" : "Done");
+            void setStatus(done ? "ToDo" : "Done");
           }}
           className={cn(
             "mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full border-2 transition",
@@ -161,7 +166,7 @@ function TaskRowInner({ task, showProject, onOpen, onRecreate }: RowProps) {
                 disabled={mutation.isPending}
                 onClick={(e) => {
                   e.stopPropagation();
-                  setStatus(next);
+                  void setStatus(next);
                 }}
                 className="hidden rounded-lg border border-stone-200 px-2.5 py-1 text-xs font-medium text-stone-700 opacity-0 transition hover:bg-stone-100 group-hover:opacity-100 disabled:opacity-50 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800 sm:inline-flex"
               >
