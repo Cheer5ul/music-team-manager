@@ -6,27 +6,31 @@ import {
   type InputHTMLAttributes,
   type ReactNode,
 } from "react";
-import { Link, NavLink, Outlet } from "react-router-dom";
+import { Link, NavLink, Outlet, useMatch, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
+  AudioWaveform,
   CalendarDays,
-  CheckSquare,
+  Check,
+  ChevronsUpDown,
   Bell,
+  KeyRound,
   ListTodo,
+  LogOut,
   Moon,
   Plus,
-  Search,
+  ShieldCheck,
   Sun,
   Users,
 } from "lucide-react";
 import { Toaster } from "sonner";
 import { cn } from "./lib";
 import type { User } from "./types";
-import { CreateTaskModal } from "./task-modals";
 import { setAppLanguage } from "./i18n";
 import { apiClient, getApiErrorMessage } from "./api/client";
 import { AnimatePresence, motion } from "framer-motion";
 import axios from "axios";
+import { useAdminUsersQuery, useGroupsQuery, useLogoutMutation, useMeQuery } from "./api/hooks";
 
 export function Button({
   className,
@@ -127,7 +131,7 @@ export function PageHeader({
   description,
   action,
 }: {
-  title: string;
+  title: ReactNode;
   description?: string;
   action?: ReactNode;
 }) {
@@ -205,8 +209,150 @@ function LanguageToggle() {
   );
 }
 
+function initials(name: string) {
+  const parts = name.trim().split(/\s+/);
+  return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "")).toUpperCase() || "?";
+}
+
+/** Shows the current group and switches between groups; also the way to create or join one. */
+export function GroupSwitcher({ groupId }: { groupId?: string }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const groups = useGroupsQuery();
+  const [open, setOpen] = useState(false);
+  const current = groups.data?.find((g) => g.id === groupId);
+  const go = (to: string) => {
+    setOpen(false);
+    navigate(to);
+  };
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className="focus-ring flex w-full items-center gap-2.5 rounded-lg border border-stone-200 bg-white px-2.5 py-2 text-left text-sm transition hover:bg-stone-50 dark:border-neutral-700 dark:bg-neutral-900 dark:hover:bg-neutral-800"
+      >
+        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-violet-600 text-[11px] font-semibold text-white">
+          {current ? initials(current.name) : <Users size={14} />}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-medium">{current?.name ?? t("groups.choose")}</span>
+          {current && (
+            <span className="block text-xs text-stone-500 dark:text-neutral-400">
+              {t("groups.members", { count: current.memberCount })}
+            </span>
+          )}
+        </span>
+        <ChevronsUpDown size={15} className="shrink-0 text-stone-400" />
+      </button>
+      <AnimatePresence>
+        {open && (
+          <>
+            <div className="fixed inset-0 z-30" onClick={() => setOpen(false)} />
+            <motion.div
+              role="menu"
+              initial={{ opacity: 0, y: -4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.12 }}
+              className="absolute left-0 right-0 z-40 mt-1.5 overflow-hidden rounded-xl border border-stone-200 bg-white p-1 shadow-xl dark:border-neutral-700 dark:bg-neutral-900"
+            >
+              {groups.data?.map((g) => (
+                <button
+                  key={g.id}
+                  role="menuitem"
+                  onClick={() => go(`/g/${g.id}/today`)}
+                  className="flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left text-sm hover:bg-stone-100 dark:hover:bg-neutral-800"
+                >
+                  <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-stone-200 text-[10px] font-semibold text-stone-700 dark:bg-neutral-700 dark:text-neutral-200">
+                    {initials(g.name)}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate">{g.name}</span>
+                  {g.id === groupId && <Check size={15} className="text-violet-600" />}
+                </button>
+              ))}
+              {groups.data?.length ? <div className="my-1 border-t border-stone-100 dark:border-neutral-800" /> : null}
+              <button
+                role="menuitem"
+                onClick={() => go("/welcome?mode=create")}
+                className="flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left text-sm text-stone-600 hover:bg-stone-100 dark:text-neutral-300 dark:hover:bg-neutral-800"
+              >
+                <Plus size={15} /> {t("groups.create")}
+              </button>
+              <button
+                role="menuitem"
+                onClick={() => go("/welcome?mode=join")}
+                className="flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left text-sm text-stone-600 hover:bg-stone-100 dark:text-neutral-300 dark:hover:bg-neutral-800"
+              >
+                <KeyRound size={15} /> {t("groups.joinByCode")}
+              </button>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function AdminLink({ compact }: { compact?: boolean }) {
+  const { t } = useTranslation();
+  const pending = useAdminUsersQuery("Pending");
+  const count = pending.data?.length ?? 0;
+  return (
+    <NavLink
+      to="/admin"
+      className={({ isActive }) =>
+        cn(
+          compact
+            ? "flex flex-none items-center gap-1 rounded-md px-2 py-1.5 text-xs"
+            : "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition",
+          isActive
+            ? "bg-stone-100 font-medium text-stone-950 dark:bg-neutral-800 dark:text-neutral-100"
+            : "text-stone-500 hover:bg-stone-50 hover:text-stone-950 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100",
+        )
+      }
+    >
+      <ShieldCheck size={compact ? 14 : 17} />
+      <span className="flex-1">{t("nav.admin")}</span>
+      {count > 0 && (
+        <span className="rounded-full bg-violet-600 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-white">
+          {count}
+        </span>
+      )}
+    </NavLink>
+  );
+}
+
+function UserMenu() {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const me = useMeQuery();
+  const logout = useLogoutMutation();
+  if (!me.data) return null;
+  return (
+    <div className="flex items-center gap-2.5 rounded-lg px-2 py-2">
+      <Avatar user={me.data} size="sm" />
+      <span className="min-w-0 flex-1 truncate text-sm">{me.data.username}</span>
+      <button
+        type="button"
+        aria-label={t("auth.logout")}
+        title={t("auth.logout")}
+        onClick={() => logout.mutate(undefined, { onSettled: () => navigate("/login", { replace: true }) })}
+        className="focus-ring rounded-md p-1.5 text-stone-400 hover:bg-stone-100 hover:text-stone-900 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+      >
+        <LogOut size={15} />
+      </button>
+    </div>
+  );
+}
+
 export function AppShell() {
   const { t } = useTranslation();
+  const groupId = useMatch("/g/:groupId/*")?.params.groupId;
+  const me = useMeQuery();
+  const isAdmin = Boolean(me.data?.isSiteAdmin);
   const [notificationModal, setNotificationModal] = useState(false);
   const [notificationsLinked, setNotificationsLinked] = useState(false);
   const [notificationPending, setNotificationPending] = useState(false);
@@ -277,23 +423,28 @@ export function AppShell() {
       setNotificationPending(false);
     }
   };
-  const nav = [
-    { to: "/today", label: t("nav.today"), icon: CalendarDays },
-    { to: "/tasks", label: t("nav.tasks"), icon: ListTodo },
-    { to: "/team", label: t("nav.team"), icon: Users },
-  ];
+  const nav = groupId
+    ? [
+        { to: `/g/${groupId}/today`, label: t("nav.today"), icon: CalendarDays },
+        { to: `/g/${groupId}/tasks`, label: t("nav.tasks"), icon: ListTodo },
+        { to: `/g/${groupId}/team`, label: t("nav.team"), icon: Users },
+      ]
+    : [];
   const brandClass =
     "flex items-center gap-2.5 rounded-lg px-2 font-semibold tracking-tight transition-opacity hover:opacity-70";
   return (
     <>
       <div className="min-h-screen max-w-full overflow-x-hidden bg-stone-50 text-stone-900 dark:bg-neutral-950 dark:text-neutral-100">
-        <aside className="fixed inset-y-0 left-0 z-20 hidden w-60 border-r border-stone-200 bg-white px-4 py-5 dark:border-neutral-800 dark:bg-neutral-900 md:block">
-          <Link to="/today" className={cn("mb-10", brandClass)}>
+        <aside className="fixed inset-y-0 left-0 z-20 hidden w-60 flex-col border-r border-stone-200 bg-white px-4 py-5 dark:border-neutral-800 dark:bg-neutral-900 md:flex">
+          <Link to="/" className={cn("mb-6", brandClass)}>
             <div className="grid h-8 w-8 place-items-center rounded-lg bg-stone-900 text-white dark:bg-neutral-100 dark:text-neutral-900">
-              <CheckSquare size={17} />
+              <AudioWaveform size={17} />
             </div>
             <span>{t("appName")}</span>
           </Link>
+          <div className="mb-5">
+            <GroupSwitcher groupId={groupId} />
+          </div>
           <nav className="space-y-1">
             {nav.map((item) => (
               <NavLink
@@ -320,38 +471,42 @@ export function AppShell() {
             <Bell size={17} />
             {t("notifications.connect")}
           </button>
+          {isAdmin && <AdminLink />}
           </nav>
+          <div className="mt-auto border-t border-stone-100 pt-3 dark:border-neutral-800">
+            <UserMenu />
+          </div>
         </aside>
         <main className="min-w-0 md:pl-60">
           <header className="sticky top-0 z-10 border-b border-stone-200 bg-stone-50/95 px-4 py-3 backdrop-blur dark:border-neutral-800 dark:bg-neutral-950/95 md:px-8">
             <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
-              <Link to="/today" className={cn("min-w-0 md:hidden", brandClass)}>
+              <Link to="/" className={cn("min-w-0 md:hidden", brandClass)}>
                 <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-stone-900 text-white dark:bg-neutral-100 dark:text-neutral-900">
-                  <CheckSquare size={16} />
+                  <AudioWaveform size={16} />
                 </div>
                 <span className="truncate">{t("appName")}</span>
               </Link>
-              <label className="hidden max-w-xs flex-1 items-center gap-2 rounded-lg border border-stone-200 bg-white px-3 py-2 text-stone-400 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-400 sm:flex">
-                <Search size={16} />
-                <input
-                  aria-label="Search"
-                  className="w-full border-0 bg-transparent text-sm outline-none placeholder:text-stone-400 dark:placeholder:text-neutral-400"
-                />
-              </label>
+              <div className="hidden md:block" />
               <div className="flex items-center gap-2">
                 <LanguageToggle />
                 <ThemeToggle />
-                <Button
-                  className="shrink-0"
-                  onClick={openCreate}
-                  icon={<Plus size={16} />}
-                >
-                  {t("task.new")}
-                </Button>
+                {groupId && (
+                  <Button
+                    className="shrink-0"
+                    onClick={openCreate}
+                    icon={<Plus size={16} />}
+                  >
+                    <span className="hidden sm:inline">{t("task.new")}</span>
+                  </Button>
+                )}
               </div>
             </div>
           </header>
           <div className="mx-auto max-w-6xl px-4 py-7 md:px-8">
+            <div className="mb-3 space-y-1 md:hidden">
+              <GroupSwitcher groupId={groupId} />
+              <UserMenu />
+            </div>
             <div className="mb-5 flex gap-1 overflow-x-auto border-b border-stone-200 pb-3 dark:border-neutral-800 md:hidden">
               {nav.map((item) => (
                 <NavLink
@@ -378,12 +533,12 @@ export function AppShell() {
                 <Bell className="shrink-0" size={14} />
                 <span>{t("notifications.connect")}</span>
               </button>
+              {isAdmin && <AdminLink compact />}
             </div>
             <Outlet />
           </div>
         </main>
       </div>
-      <CreateTaskModal />
       <AnimatePresence>
         {notificationModal && (
           <motion.div
@@ -464,7 +619,7 @@ export function AuthShell({
       <section className="w-full max-w-sm">
         <div className="mb-8 flex items-center justify-center gap-2.5">
           <div className="grid h-9 w-9 place-items-center rounded-lg bg-stone-900 text-white dark:bg-neutral-100 dark:text-neutral-900">
-            <CheckSquare size={18} />
+            <AudioWaveform size={18} />
           </div>
           <span className="font-semibold tracking-tight dark:text-neutral-100">
             {t("appName")}

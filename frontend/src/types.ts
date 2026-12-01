@@ -5,6 +5,47 @@ export interface User {
   username: string;
 }
 
+export type AccountStatus = "Pending" | "Approved" | "Rejected" | "Banned";
+
+export interface Me extends User {
+  status: AccountStatus;
+  isSiteAdmin: boolean;
+}
+
+export type GroupRole = "Owner" | "Member";
+
+export interface Group {
+  id: string;
+  name: string;
+  role: GroupRole;
+  memberCount: number;
+  createdAt: string;
+}
+
+export interface GroupMember {
+  userId: string;
+  username: string;
+  role: GroupRole;
+  joinedAt: string;
+}
+
+export interface Invite {
+  id: string;
+  code: string;
+  createdAt: string;
+  expiresAt: string;
+  maxUses: number | null;
+  usedCount: number;
+}
+
+export interface AdminUser {
+  id: string;
+  username: string;
+  status: AccountStatus;
+  isSiteAdmin: boolean;
+  createdAt: string;
+}
+
 export interface Subtask {
   id: string;
   title: string | null;

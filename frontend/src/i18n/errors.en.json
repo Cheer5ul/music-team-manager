@@ -20,5 +20,17 @@
   "Telegram.TokenNotValidAnyMore": "The Telegram registration link has expired. Request a new link.",
   "Telegram.TelegramAlreadyLinked": "The Telegram account is already connected.",
   "Telegram.UnableToUnlink": "There is no connected Telegram account to disconnect.",
-  "Telegram.UnableToNotifyUser": "Unable to notify the user because notifications are not enabled."
+  "Telegram.UnableToNotifyUser": "Unable to notify the user because notifications are not enabled.",
+  "User.AccessDenied": "Access to this account was closed by an admin.",
+  "User.CannotChangeOwnStatus": "You cannot change your own status.",
+  "Task.AssigneeNotInGroup": "Only group members can be assigned.",
+  "Group.InvalidName": "Enter a group name (up to 100 characters).",
+  "Group.NotFound": "Group not found.",
+  "Group.OwnerOnly": "Only the group owner can do this.",
+  "Group.AlreadyMember": "You are already a member of this group.",
+  "Group.MemberNotFound": "This user is not a member of the group.",
+  "Group.LastOwnerCannotLeave": "The owner cannot leave the group.",
+  "Group.InvalidInviteCode": "This code does not work: check it or ask the owner for a new one.",
+  "Group.InviteNotFound": "Invite code not found.",
+  "Group.InvalidInviteSettings": "Invalid invite settings."
 }

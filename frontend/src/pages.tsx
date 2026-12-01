@@ -1,11 +1,11 @@
 import { type FormEvent, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { AnimatePresence, motion } from "framer-motion";
 import { Check, Clock3, Eye, Pencil, Plus } from "lucide-react";
 import {
   AuthShell,
-  Avatar,
   AvatarGroup,
   Button,
   Card,
@@ -18,8 +18,6 @@ import {
   useRegisterMutation,
   useTaskStatusMutation,
   useTasksQuery,
-  useUsersQuery,
-  useUserStatsQuery,
 } from "./api/hooks";
 import { cn, dueLabel, pageMotion } from "./lib";
 import type { Task, TaskStatus } from "./types";
@@ -246,14 +244,20 @@ function Section({
 function AuthPage({ register }: { register?: boolean }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const mutation = register ? useRegisterMutation() : useLoginMutation();
+  const queryClient = useQueryClient();
+  const registerMutation = useRegisterMutation();
+  const loginMutation = useLoginMutation();
+  const mutation = register && !registerMutation.isSuccess ? registerMutation : loginMutation;
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     try {
-      await mutation.mutateAsync({ username, password });
-      navigate("/today", { replace: true });
+      // Registration signs in right away, so the user lands on the "waiting for approval" screen.
+      if (register && !registerMutation.isSuccess) await registerMutation.mutateAsync({ username, password });
+      await loginMutation.mutateAsync({ username, password });
+      await queryClient.invalidateQueries({ queryKey: ["auth", "me"] });
+      navigate("/", { replace: true });
     } catch {}
   };
   return (
@@ -391,8 +395,26 @@ export function TodayPage() {
             <Section title={t("today.overdue")} tasks={overdue} {...common} />
           ) : null}
           {!todo.length && !progress.length && !overdue.length ? (
-            <Card className="p-5 text-sm text-stone-500">
-              {t("today.empty")}
+            <Card className="p-8 text-center">
+              <p className="font-medium">{t("today.emptyTitle")}</p>
+              <p className="mx-auto mt-1 max-w-md text-sm text-stone-500 dark:text-neutral-400">
+                {t("today.empty")}
+              </p>
+              <div className="mt-5 flex flex-wrap justify-center gap-2">
+                <Button
+                  onClick={() => window.dispatchEvent(new Event("open-new-task"))}
+                  icon={<Plus size={16} />}
+                >
+                  {t("task.new")}
+                </Button>
+                <Link
+                  to="../team"
+                  relative="path"
+                  className="focus-ring inline-flex items-center rounded-lg border border-stone-300 px-3.5 py-2 text-sm font-medium hover:bg-stone-50 dark:border-neutral-700 dark:hover:bg-neutral-800"
+                >
+                  {t("today.inviteTeam")}
+                </Link>
+              </div>
             </Card>
           ) : null}
         </div>
@@ -483,75 +505,6 @@ export function TasksPage() {
         recreate={recreate}
         setRecreate={setRecreate}
       />
-    </motion.div>
-  );
-}
-function TeamMember({
-  user,
-  tasksByAssignee,
-}: {
-  user: import("./types").User;
-  tasksByAssignee: Map<string, Task[]>;
-}) {
-  const { t } = useTranslation();
-  const stats = useUserStatsQuery(user.id);
-  const assigned = tasksByAssignee.get(user.id) ?? [];
-  const active = t("team.active", {
-    count: assigned.filter((item) => item.status !== "Done" && !item.isOverdue)
-      .length,
-  });
-  const completed = stats.isPending
-    ? t("team.calculatingStats")
-    : t("team.completed", { count: stats.data?.completedTasks ?? 0 });
-  return (
-    <div className="flex flex-col gap-3 px-5 py-4 md:flex-row md:items-center md:gap-4">
-      <div className="flex min-w-0 items-center gap-4">
-        <Avatar user={user} size="lg" />
-        <p className="truncate font-medium">{user.username}</p>
-      </div>
-      <div className="grid grid-cols-2 gap-2 text-sm text-stone-500 md:ml-auto md:flex md:items-center md:gap-4">
-        <p>
-          {active} · {completed}
-        </p>
-        <p className="md:text-right">
-          {t("team.assigned")}:{" "}
-          <b className="text-stone-900">{assigned.length}</b>
-          <br />
-          {t("team.missed")}:{" "}
-          <b className="text-stone-900">{stats.data?.missedTasks ?? 0}</b>
-        </p>
-      </div>
-    </div>
-  );
-}
-export function TeamPage() {
-  const { t } = useTranslation();
-  const users = useUsersQuery();
-  const tasksQuery = useTasksQuery();
-  const tasksByAssignee = useMemo(() => {
-    const map = new Map<string, Task[]>();
-    for (const task of tasksQuery.data ?? [])
-      for (const assignee of task.assignees ?? []) {
-        const list = map.get(assignee.id) ?? [];
-        list.push(task);
-        map.set(assignee.id, list);
-      }
-    return map;
-  }, [tasksQuery.data]);
-  return (
-    <motion.div {...pageMotion}>
-      <PageHeader title={t("team.title")} description={t("team.description")} />
-      <State pending={users.isPending} error={users.isError}>
-        <div className="divide-y divide-stone-100 rounded-xl border border-stone-200 bg-white">
-          {users.data?.map((user) => (
-            <TeamMember
-              key={user.id}
-              user={user}
-              tasksByAssignee={tasksByAssignee}
-            />
-          ))}
-        </div>
-      </State>
     </motion.div>
   );
 }

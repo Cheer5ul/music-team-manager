@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { getMe, login, register, type Credentials } from "./auth";
+import { useParams } from "react-router-dom";
+import { getMe, login, logout, register, type Credentials } from "./auth";
 import {
   assignTaskUsers,
   createTask,
@@ -21,44 +22,171 @@ import {
   updateSubtaskStatus,
   updateSubtaskTitle,
 } from "./subtasks";
-import { getUserStats, getUsers } from "./users";
-import type { TaskStatus, User } from "../types";
+import { getUserStats } from "./users";
+import {
+  createGroup,
+  createInvite,
+  getAdminUsers,
+  getGroups,
+  getInvites,
+  getMembers,
+  joinGroup,
+  removeMember,
+  renameGroup,
+  revokeInvite,
+  setUserStatus,
+} from "./groups";
+import type { AccountStatus, Me, TaskStatus, User } from "../types";
 import i18n from "../i18n";
 
-const tasksKey = ["tasks"] as const;
-const taskKey = (id: string) => ["tasks", "detail", id] as const;
+/** Current group from the URL (/g/:groupId/...). Only valid inside group routes. */
+export const useGroupId = () => useParams<{ groupId: string }>().groupId!;
+
+const LAST_GROUP_KEY = "last_group";
+export const rememberGroup = (id: string) => localStorage.setItem(LAST_GROUP_KEY, id);
+export const lastGroup = () => localStorage.getItem(LAST_GROUP_KEY);
+
+const meKey = ["auth", "me"] as const;
+const groupsKey = ["groups"] as const;
+const tasksKey = (g: string) => ["groups", g, "tasks"] as const;
+const taskKey = (g: string, id: string) => ["groups", g, "tasks", "detail", id] as const;
+const membersKey = (g: string) => ["groups", g, "members"] as const;
+const invitesKey = (g: string) => ["groups", g, "invites"] as const;
+
 export const useMeQuery = () =>
   useQuery({
-    queryKey: ["auth", "me"],
+    queryKey: meKey,
     queryFn: getMe,
     retry: false,
     staleTime: 60_000,
+    // A pending account checks back on its own, so approval shows up without a reload.
+    refetchInterval: (query) => (query.state.data?.status === "Pending" ? 15_000 : false),
   });
-export const useTasksQuery = (filters?: TaskFilters) =>
-  useQuery({
-    queryKey: [...tasksKey, filters ?? {}],
-    queryFn: () => getTasks(filters),
-  });
-export const useTaskQuery = (id: string | null) =>
-  useQuery({
-    queryKey: taskKey(id ?? ""),
-    queryFn: () => getTask(id!),
-    enabled: Boolean(id),
-  });
-export const useUsersQuery = () =>
-  useQuery({ queryKey: ["users"], queryFn: getUsers, staleTime: 60_000 });
-export const useUserStatsQuery = (userId: string) =>
-  useQuery({
-    queryKey: ["users", userId, "stats"],
-    queryFn: () => getUserStats(userId),
-    staleTime: 60_000,
-  });
+
 export const useLoginMutation = () =>
   useMutation({ mutationFn: (body: Credentials) => login(body) });
 export const useRegisterMutation = () =>
   useMutation({ mutationFn: (body: Credentials) => register(body) });
+export function useLogoutMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: logout,
+    onSettled: () => queryClient.clear(),
+  });
+}
+
+// ---------- groups ----------
+export const useGroupsQuery = (enabled = true) =>
+  useQuery({ queryKey: groupsKey, queryFn: getGroups, enabled });
+
+export function useCreateGroupMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (name: string) => createGroup(name),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: groupsKey }),
+  });
+}
+export function useJoinGroupMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (code: string) => joinGroup(code),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: groupsKey }),
+  });
+}
+export function useRenameGroupMutation() {
+  const queryClient = useQueryClient();
+  const g = useGroupId();
+  return useMutation({
+    mutationFn: (name: string) => renameGroup(g, name),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: groupsKey }),
+  });
+}
+export const useMembersQuery = () => {
+  const g = useGroupId();
+  return useQuery({ queryKey: membersKey(g), queryFn: () => getMembers(g) });
+};
+/** Group members as plain users: what assignee pickers need. */
+export const useUsersQuery = () => {
+  const g = useGroupId();
+  return useQuery({
+    queryKey: membersKey(g),
+    queryFn: () => getMembers(g),
+    select: (members): User[] => members.map((m) => ({ id: m.userId, username: m.username })),
+  });
+};
+export function useRemoveMemberMutation() {
+  const queryClient = useQueryClient();
+  const g = useGroupId();
+  return useMutation({
+    mutationFn: (userId: string) => removeMember(g, userId),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: membersKey(g) }),
+        queryClient.invalidateQueries({ queryKey: groupsKey }),
+        queryClient.invalidateQueries({ queryKey: tasksKey(g) }),
+      ]),
+  });
+}
+export const useInvitesQuery = (enabled: boolean) => {
+  const g = useGroupId();
+  return useQuery({ queryKey: invitesKey(g), queryFn: () => getInvites(g), enabled });
+};
+export function useCreateInviteMutation() {
+  const queryClient = useQueryClient();
+  const g = useGroupId();
+  return useMutation({
+    mutationFn: (body: { expiresInDays?: number; maxUses?: number }) => createInvite(g, body),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: invitesKey(g) }),
+  });
+}
+export function useRevokeInviteMutation() {
+  const queryClient = useQueryClient();
+  const g = useGroupId();
+  return useMutation({
+    mutationFn: (inviteId: string) => revokeInvite(g, inviteId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: invitesKey(g) }),
+  });
+}
+export const useUserStatsQuery = (userId: string) => {
+  const g = useGroupId();
+  return useQuery({
+    queryKey: ["groups", g, "members", userId, "stats"],
+    queryFn: () => getUserStats(g, userId),
+    staleTime: 60_000,
+  });
+};
+
+// ---------- admin ----------
+export const useAdminUsersQuery = (status?: AccountStatus) =>
+  useQuery({ queryKey: ["admin", "users", status ?? "all"], queryFn: () => getAdminUsers(status) });
+export function useSetUserStatusMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, action }: { id: string; action: "approve" | "reject" | "ban" }) =>
+      setUserStatus(id, action),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin", "users"] }),
+  });
+}
+
+// ---------- tasks ----------
+export const useTasksQuery = (filters?: TaskFilters) => {
+  const g = useGroupId();
+  return useQuery({
+    queryKey: [...tasksKey(g), filters ?? {}],
+    queryFn: () => getTasks(g, filters),
+  });
+};
+export const useTaskQuery = (id: string | null) => {
+  const g = useGroupId();
+  return useQuery({
+    queryKey: taskKey(g, id ?? ""),
+    queryFn: () => getTask(g, id!),
+    enabled: Boolean(id),
+  });
+};
 export function useCreateTaskMutation() {
   const queryClient = useQueryClient();
+  const g = useGroupId();
   return useMutation({
     mutationFn: async ({
       task,
@@ -67,15 +195,15 @@ export function useCreateTaskMutation() {
       task: CreateTaskRequest;
       assigneeIds: string[];
     }) => {
-      const currentUser = queryClient.getQueryData<User>(["auth", "me"]);
+      const currentUser = queryClient.getQueryData<Me>(meKey);
       const beforeIds = new Set(
-        (currentUser ? await getTasks({ createdBy: currentUser.id }) : []).map(
+        (currentUser ? await getTasks(g, { createdBy: currentUser.id }) : []).map(
           (item) => item.id,
         ),
       );
-      let created = await createTask(task);
+      let created = await createTask(g, task);
       if (!created?.id && currentUser) {
-        const createdByUser = await getTasks({ createdBy: currentUser.id });
+        const createdByUser = await getTasks(g, { createdBy: currentUser.id });
         created = createdByUser
           .filter((item) => !beforeIds.has(item.id))
           .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))[0];
@@ -83,118 +211,97 @@ export function useCreateTaskMutation() {
       if (assigneeIds.length && !created?.id)
         throw new Error(i18n.t("task.taskCreateMissingId"));
       if (assigneeIds.length && created)
-        await assignTaskUsers(created.id, assigneeIds);
+        await assignTaskUsers(g, created.id, assigneeIds);
       return created;
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: tasksKey }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: tasksKey(g) }),
   });
 }
 export function useTaskStatusMutation() {
   const queryClient = useQueryClient();
+  const g = useGroupId();
   return useMutation({
     mutationFn: ({ id, status }: { id: string; status: TaskStatus }) =>
-      updateTaskStatus(id, status),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: tasksKey }),
+      updateTaskStatus(g, id, status),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: tasksKey(g) }),
   });
 }
 export function useRecreateTaskMutation() {
   const queryClient = useQueryClient();
+  const g = useGroupId();
   return useMutation({
     mutationFn: ({ id, body }: { id: string; body: RecreateTaskRequest }) =>
-      recreateTask(id, body),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: tasksKey }),
+      recreateTask(g, id, body),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: tasksKey(g) }),
   });
 }
-function refreshTask(
-  queryClient: ReturnType<typeof useQueryClient>,
-  id: string,
-) {
-  return Promise.all([
-    queryClient.invalidateQueries({ queryKey: tasksKey }),
-    queryClient.invalidateQueries({ queryKey: taskKey(id) }),
-  ]);
+// Detail keys sit under the list key, so invalidating the list refreshes both.
+function useRefreshTasks() {
+  const queryClient = useQueryClient();
+  const g = useGroupId();
+  return () => queryClient.invalidateQueries({ queryKey: tasksKey(g) });
 }
 export function useUpdateTaskMutation() {
-  const queryClient = useQueryClient();
+  const g = useGroupId();
+  const refresh = useRefreshTasks();
   return useMutation({
-    mutationFn: ({ id, body }: { id: string; body: UpdateTaskRequest }) =>
-      updateTask(id, body),
-    onSuccess: (_, variables) => refreshTask(queryClient, variables.id),
+    mutationFn: ({ id, body }: { id: string; body: UpdateTaskRequest }) => updateTask(g, id, body),
+    onSuccess: refresh,
   });
 }
 export function useDeleteTaskMutation() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (id: string) => deleteTask(id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: tasksKey }),
-  });
+  const g = useGroupId();
+  const refresh = useRefreshTasks();
+  return useMutation({ mutationFn: (id: string) => deleteTask(g, id), onSuccess: refresh });
 }
 export function useAssignTaskUsersMutation() {
-  const queryClient = useQueryClient();
+  const g = useGroupId();
+  const refresh = useRefreshTasks();
   return useMutation({
-    mutationFn: ({ id, userIds }: { id: string; userIds: string[] }) =>
-      assignTaskUsers(id, userIds),
-    onSuccess: (_, variables) => refreshTask(queryClient, variables.id),
+    mutationFn: ({ id, userIds }: { id: string; userIds: string[] }) => assignTaskUsers(g, id, userIds),
+    onSuccess: refresh,
   });
 }
 export function useCreateSubtaskMutation() {
-  const queryClient = useQueryClient();
+  const g = useGroupId();
+  const refresh = useRefreshTasks();
   return useMutation({
-    mutationFn: ({ taskId, title }: { taskId: string; title: string }) =>
-      createSubtask(taskId, title),
-    onSuccess: (_, variables) => refreshTask(queryClient, variables.taskId),
+    mutationFn: ({ taskId, title }: { taskId: string; title: string }) => createSubtask(g, taskId, title),
+    onSuccess: refresh,
   });
 }
 export function useSubtaskStatusMutation() {
-  const queryClient = useQueryClient();
+  const g = useGroupId();
+  const refresh = useRefreshTasks();
   return useMutation({
-    mutationFn: ({
-      id,
-      taskId,
-      status,
-    }: {
-      id: string;
-      taskId: string;
-      status: TaskStatus;
-    }) => updateSubtaskStatus(id, status),
-    onSuccess: (_, variables) => refreshTask(queryClient, variables.taskId),
+    mutationFn: ({ id, status }: { id: string; taskId: string; status: TaskStatus }) =>
+      updateSubtaskStatus(g, id, status),
+    onSuccess: refresh,
   });
 }
 export function useUpdateSubtaskMutation() {
-  const queryClient = useQueryClient();
+  const g = useGroupId();
+  const refresh = useRefreshTasks();
   return useMutation({
-    mutationFn: ({
-      id,
-      taskId,
-      title,
-    }: {
-      id: string;
-      taskId: string;
-      title: string;
-    }) => updateSubtaskTitle(id, title),
-    onSuccess: (_, variables) => refreshTask(queryClient, variables.taskId),
+    mutationFn: ({ id, title }: { id: string; taskId: string; title: string }) =>
+      updateSubtaskTitle(g, id, title),
+    onSuccess: refresh,
   });
 }
 export function useDeleteSubtaskMutation() {
-  const queryClient = useQueryClient();
+  const g = useGroupId();
+  const refresh = useRefreshTasks();
   return useMutation({
-    mutationFn: ({ id, taskId }: { id: string; taskId: string }) =>
-      deleteSubtask(id),
-    onSuccess: (_, variables) => refreshTask(queryClient, variables.taskId),
+    mutationFn: ({ id }: { id: string; taskId: string }) => deleteSubtask(g, id),
+    onSuccess: refresh,
   });
 }
 export function useAssignSubtaskUsersMutation() {
-  const queryClient = useQueryClient();
+  const g = useGroupId();
+  const refresh = useRefreshTasks();
   return useMutation({
-    mutationFn: ({
-      id,
-      taskId,
-      userIds,
-    }: {
-      id: string;
-      taskId: string;
-      userIds: string[];
-    }) => assignSubtaskUsers(id, userIds),
-    onSuccess: (_, variables) => refreshTask(queryClient, variables.taskId),
+    mutationFn: ({ id, userIds }: { id: string; taskId: string; userIds: string[] }) =>
+      assignSubtaskUsers(g, id, userIds),
+    onSuccess: refresh,
   });
 }

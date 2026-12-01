@@ -20,5 +20,17 @@
   "Telegram.TokenNotValidAnyMore": "Срок действия ссылки для подключения Telegram истёк. Запросите новую ссылку.",
   "Telegram.TelegramAlreadyLinked": "Аккаунт Telegram уже подключён.",
   "Telegram.UnableToUnlink": "Нет подключённого аккаунта Telegram для отключения.",
-  "Telegram.UnableToNotifyUser": "Не удалось отправить уведомление пользователю: у него не подключены уведомления."
+  "Telegram.UnableToNotifyUser": "Не удалось отправить уведомление пользователю: у него не подключены уведомления.",
+  "User.AccessDenied": "Доступ к аккаунту закрыт администратором.",
+  "User.CannotChangeOwnStatus": "Нельзя изменить статус самому себе.",
+  "Task.AssigneeNotInGroup": "Исполнителем можно назначить только участника группы.",
+  "Group.InvalidName": "Введите название группы (до 100 символов).",
+  "Group.NotFound": "Группа не найдена.",
+  "Group.OwnerOnly": "Это может сделать только владелец группы.",
+  "Group.AlreadyMember": "Вы уже состоите в этой группе.",
+  "Group.MemberNotFound": "Пользователь не состоит в группе.",
+  "Group.LastOwnerCannotLeave": "Владелец не может покинуть группу.",
+  "Group.InvalidInviteCode": "Код не подходит: проверьте его или попросите новый у владельца группы.",
+  "Group.InviteNotFound": "Код приглашения не найден.",
+  "Group.InvalidInviteSettings": "Некорректные настройки приглашения."
 }

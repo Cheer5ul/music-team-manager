@@ -1,8 +1,20 @@
 {
-  "appName": "Tasks",
-  "nav": { "today": "Today", "tasks": "All tasks", "team": "Team" },
-  "theme": { "toLight": "Use light theme", "toDark": "Use dark theme" },
-  "language": { "switch": "Switch language", "en": "EN", "ru": "RU" },
+  "appName": "TrackFlow",
+  "nav": {
+    "today": "Today",
+    "tasks": "All tasks",
+    "team": "Team",
+    "admin": "Sign-ups"
+  },
+  "theme": {
+    "toLight": "Use light theme",
+    "toDark": "Use dark theme"
+  },
+  "language": {
+    "switch": "Switch language",
+    "en": "EN",
+    "ru": "RU"
+  },
   "common": {
     "loading": "Server is waking up (Render free tier). This may take around 30–60 seconds. Thank you for your patience!",
     "cancel": "Cancel",
@@ -62,18 +74,21 @@
     "noAccount": "Don't have an account?",
     "hasAccount": "Already have an account?",
     "signUp": "Sign up",
-    "signIn": "Sign in"
+    "signIn": "Sign in",
+    "logout": "Log out"
   },
   "today": {
     "title": "Today",
-    "empty": "No tasks yet.",
+    "empty": "Create the first task or invite your team.",
     "toWork": "To work",
     "inProgress": "In progress",
-    "overdue": "Overdue"
+    "overdue": "Overdue",
+    "emptyTitle": "Nothing here yet",
+    "inviteTeam": "Invite team"
   },
   "tasks": {
     "title": "All tasks",
-    "description": "The team's full task list",
+    "description": "All tasks of the group",
     "all": "All",
     "active": "Active",
     "overdue": "Overdue",
@@ -83,13 +98,38 @@
   },
   "team": {
     "title": "Team",
-    "description": "Members and their current workload",
+    "description": "Group members, their workload and invites",
     "active": "{{count}} active",
     "completed": "{{count}} completed",
     "assigned": "Assigned",
-    "missed": "Missed",
+    "missed": "overdue",
     "calculatingLoad": "calculating workload...",
-    "calculatingStats": "calculating statistics..."
+    "calculatingStats": "calculating statistics...",
+    "inviteTitle": "Invite to the group",
+    "inviteText": "Create a code and send it to a friend. It is valid for 7 days and is copied right away.",
+    "newCode": "New code",
+    "oneTime": "Single use",
+    "inviteMessage": "Join \"{{group}}\" on TrackFlow: {{url}}\nInvite code: {{code}}",
+    "copied": "Invite copied: paste it into a chat",
+    "validUntil": "until {{date}}",
+    "usesLeft_one": "{{count}} use left",
+    "usesLeft_other": "{{count}} uses left",
+    "used_one": "{{count}} joined",
+    "used_other": "{{count}} joined",
+    "copy": "Copy",
+    "revoke": "Revoke code",
+    "noCodes": "No active codes.",
+    "you": "you",
+    "owner": "Owner",
+    "member": "Member",
+    "inWork": "active",
+    "done": "done",
+    "leave": "Leave",
+    "remove": "Remove",
+    "rename": "Rename group",
+    "leaveConfirm": "Leave \"{{group}}\"? You will be unassigned from its tasks.",
+    "removeConfirm": "Remove {{name}} from the group? They will be unassigned from its tasks.",
+    "askOwner": "To invite someone, ask the group owner for a code."
   },
   "task": {
     "new": "New task",
@@ -115,5 +155,66 @@
     "network": "Unable to reach the server. Check your connection and try again.",
     "rateLimit": "Too many requests. Please wait a moment and try again.",
     "rateLimitRetry": "Too many requests. Try again in {{count}} seconds."
+  },
+  "groups": {
+    "notFound": "This group is not available. You may have been removed from it.",
+    "choose": "Choose a group",
+    "members_one": "{{count}} member",
+    "members_other": "{{count}} members",
+    "create": "Create group",
+    "joinByCode": "Join with a code"
+  },
+  "pending": {
+    "title": "Almost there, {{name}}!",
+    "text": "We got your sign-up. An admin will review it and open access, usually soon.",
+    "auto": "No need to refresh: the app starts by itself once you are approved.",
+    "check": "Check now"
+  },
+  "blocked": {
+    "title": "Access closed",
+    "text": "An admin rejected the sign-up or blocked the account. If this is a mistake, contact them."
+  },
+  "welcome": {
+    "back": "Back to my groups",
+    "title": "Welcome, {{name}}!",
+    "titleMore": "New group",
+    "subtitle": "A group is your space: an artist, a team or a label. Only its members see the tasks and releases inside.",
+    "createTitle": "Create your group",
+    "createText": "You become the owner and can invite others with a code.",
+    "nameLabel": "Group name",
+    "namePlaceholder": "e.g. Night Shift",
+    "createButton": "Create group",
+    "joinTitle": "I have a code",
+    "joinText": "Ask the group owner for an invite code and enter it here.",
+    "codeLabel": "Invite code",
+    "joinButton": "Join",
+    "hint": "You can be in several groups and switch between them in the left menu.",
+    "created": "Group \"{{name}}\" created. Invite your team!",
+    "joined": "You joined \"{{name}}\""
+  },
+  "admin": {
+    "title": "Sign-up requests",
+    "description": "New users waiting for your approval",
+    "pending": "Waiting",
+    "all": "All users",
+    "noPending": "No new requests 🎉",
+    "empty": "No users.",
+    "registered": "signed up {{date}}",
+    "status": {
+      "Pending": "Waiting",
+      "Approved": "Approved",
+      "Rejected": "Rejected",
+      "Banned": "Blocked"
+    },
+    "approve": "Approve",
+    "reject": "Reject",
+    "ban": "Block",
+    "banConfirm": "Block {{name}}? Access is removed immediately.",
+    "done": {
+      "approve": "{{name}} approved",
+      "reject": "{{name}} rejected",
+      "ban": "{{name}} blocked"
+    },
+    "badge": "admin"
   }
 }
