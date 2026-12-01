@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { AppShell, ThemeInitializer, ThemeToaster } from "./components";
 import { LoginPage, RegisterPage, TasksPage, TodayPage } from "./pages";
-import { AdminPage, BlockedScreen, OfflineScreen, PendingScreen, TeamPage, WelcomePage } from "./group-pages";
+import { AdminPage, BlockedScreen, OfflineScreen, PendingScreen, SettingsPage, TeamPage, WelcomePage } from "./group-pages";
 import { CreateTaskModal } from "./task-modals";
 import { isUnauthorized, lastGroup, rememberGroup, useGroupsQuery, useMeQuery } from "./api/hooks";
 
@@ -88,6 +88,7 @@ export function App() {
               <Route path="today" element={<TodayPage />} />
               <Route path="tasks" element={<TasksPage />} />
               <Route path="team" element={<TeamPage />} />
+              <Route path="settings" element={<SettingsPage />} />
             </Route>
           </Route>
         </Route>

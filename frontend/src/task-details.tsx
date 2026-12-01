@@ -16,6 +16,7 @@ import {
   useUpdateTaskMutation,
   useUsersQuery,
 } from "./api/hooks";
+import { useConfirm } from "./confirm";
 import { cn } from "./lib";
 import type { Subtask, Task, TaskStatus, User } from "./types";
 const statusKey: Record<TaskStatus, string> = {
@@ -139,6 +140,7 @@ function TaskAssignees({ task }: { task: Task }) {
 }
 function SubtaskRow({ subtask, taskId }: { subtask: Subtask; taskId: string }) {
   const { t } = useTranslation();
+  const confirm = useConfirm();
   const status = useSubtaskStatusMutation();
   const update = useUpdateSubtaskMutation();
   const remove = useDeleteSubtaskMutation();
@@ -192,8 +194,8 @@ function SubtaskRow({ subtask, taskId }: { subtask: Subtask; taskId: string }) {
         </button>
         <button
           aria-label={t("task.deleteSubtask")}
-          onClick={() =>
-            window.confirm(t("task.deleteSubtaskConfirm")) &&
+          onClick={async () =>
+            (await confirm({ title: t("task.deleteSubtaskConfirm"), confirmLabel: t("common.delete"), danger: true })) &&
             remove.mutate({ id: subtask.id, taskId })
           }
           className="shrink-0 rounded p-1.5 text-stone-500 hover:bg-red-50 hover:text-red-700"
@@ -315,6 +317,7 @@ function EditTaskForm({
   onDeleted: () => void;
 }) {
   const { t } = useTranslation();
+  const confirm = useConfirm();
   const update = useUpdateTaskMutation();
   const remove = useDeleteTaskMutation();
   const [title, setTitle] = useState(task.title ?? "");
@@ -363,8 +366,8 @@ function EditTaskForm({
           type="button"
           variant="ghost"
           className="w-full hover:bg-red-50 hover:text-red-700 sm:w-auto"
-          onClick={() =>
-            window.confirm(t("task.deleteTaskConfirm")) &&
+          onClick={async () =>
+            (await confirm({ title: t("task.deleteTaskConfirm"), confirmLabel: t("common.delete"), danger: true })) &&
             remove.mutate(task.id, { onSuccess: onDeleted })
           }
           disabled={remove.isPending}

@@ -23,17 +23,18 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { Avatar, Button, Card, Input, PageHeader } from "./components";
+import { Avatar, Button, Card, Input, PageHeader, useConfirmedLogout } from "./components";
+import { useConfirm } from "./confirm";
 import { getApiErrorMessage } from "./api/client";
 import {
   useAdminUsersQuery,
   useCreateGroupMutation,
   useCreateInviteMutation,
+  useDeleteGroupMutation,
   useGroupId,
   useGroupsQuery,
   useInvitesQuery,
   useJoinGroupMutation,
-  useLogoutMutation,
   useMeQuery,
   useMembersQuery,
   useRemoveMemberMutation,
@@ -64,14 +65,9 @@ function CenteredScreen({ icon, title, children }: { icon: ReactNode; title: str
 
 function LogoutButton() {
   const { t } = useTranslation();
-  const navigate = useNavigate();
-  const logout = useLogoutMutation();
+  const logout = useConfirmedLogout();
   return (
-    <Button
-      variant="ghost"
-      icon={<LogOut size={15} />}
-      onClick={() => logout.mutate(undefined, { onSettled: () => navigate("/login", { replace: true }) })}
-    >
+    <Button variant="ghost" icon={<LogOut size={15} />} onClick={logout}>
       {t("auth.logout")}
     </Button>
   );
@@ -251,7 +247,7 @@ export function WelcomePage() {
 
 // ---------- team ----------
 
-function InvitesCard({ groupName }: { groupName: string }) {
+function InvitesCard() {
   const { t } = useTranslation();
   const invites = useInvitesQuery(true);
   const create = useCreateInviteMutation();
@@ -259,10 +255,8 @@ function InvitesCard({ groupName }: { groupName: string }) {
 
   const copy = async (invite: Invite) => {
     try {
-      await navigator.clipboard.writeText(
-        t("team.inviteMessage", { group: groupName, code: invite.code, url: window.location.origin }),
-      );
-      toast.success(t("team.copied"));
+      await navigator.clipboard.writeText(invite.code);
+      toast.success(t("team.copied", { code: invite.code }));
     } catch {
       toast.info(t("team.copyFailed", { code: invite.code }));
     }
@@ -400,50 +394,6 @@ function Stat({ label, value, warn }: { label: string; value?: number; warn?: bo
   );
 }
 
-function GroupName({ name, canEdit }: { name: string; canEdit: boolean }) {
-  const { t } = useTranslation();
-  const rename = useRenameGroupMutation();
-  const [editing, setEditing] = useState(false);
-  const [value, setValue] = useState(name);
-  if (!editing)
-    return (
-      <span className="inline-flex items-center gap-2">
-        {name}
-        {canEdit && (
-          <button
-            aria-label={t("team.rename")}
-            title={t("team.rename")}
-            onClick={() => {
-              setValue(name);
-              setEditing(true);
-            }}
-            className="rounded-md p-1 text-stone-400 hover:bg-stone-100 hover:text-stone-900 dark:hover:bg-neutral-800"
-          >
-            <Pencil size={16} />
-          </button>
-        )}
-      </span>
-    );
-  return (
-    <form
-      className="flex items-center gap-2"
-      onSubmit={async (event) => {
-        event.preventDefault();
-        try {
-          await rename.mutateAsync(value.trim());
-          setEditing(false);
-        } catch (error) {
-          toast.error(getApiErrorMessage(error));
-        }
-      }}
-    >
-      <Input autoFocus value={value} onChange={(e) => setValue(e.target.value)} maxLength={100} className="text-xl font-semibold" />
-      <Button disabled={rename.isPending || !value.trim()} aria-label={t("common.save")} icon={<Check size={16} />} />
-      <Button type="button" variant="ghost" onClick={() => setEditing(false)} aria-label={t("common.cancel")} icon={<X size={16} />} />
-    </form>
-  );
-}
-
 export function TeamPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -453,6 +403,7 @@ export function TeamPage() {
   const members = useMembersQuery();
   const tasks = useTasksQuery();
   const remove = useRemoveMemberMutation();
+  const confirm = useConfirm();
   const group = groups.data?.find((g) => g.id === groupId);
   const isOwner = group?.role === "Owner";
 
@@ -465,8 +416,13 @@ export function TeamPage() {
 
   const onRemove = async (member: GroupMember) => {
     const isMe = member.userId === me.data?.id;
-    const question = isMe ? t("team.leaveConfirm", { group: group?.name }) : t("team.removeConfirm", { name: member.username });
-    if (!window.confirm(question)) return;
+    const ok = await confirm({
+      title: isMe ? t("team.leaveTitle", { group: group?.name }) : t("team.removeTitle", { name: member.username }),
+      text: isMe ? t("team.leaveConfirm") : t("team.removeConfirm"),
+      confirmLabel: isMe ? t("team.leave") : t("team.remove"),
+      danger: true,
+    });
+    if (!ok) return;
     try {
       await remove.mutateAsync(member.userId);
       if (isMe) navigate("/", { replace: true });
@@ -478,8 +434,8 @@ export function TeamPage() {
   if (!group) return null;
   return (
     <motion.div {...pageMotion} className="space-y-6">
-      <PageHeader title={<GroupName name={group.name} canEdit={isOwner} />} description={t("team.description")} />
-      {isOwner && <InvitesCard groupName={group.name} />}
+      <PageHeader title={group.name} description={t("team.description")} />
+      {isOwner && <InvitesCard />}
       <Card className="divide-y divide-stone-100 dark:divide-neutral-800">
         <div className="flex items-center gap-2 px-5 py-3 text-sm font-medium text-stone-700 dark:text-neutral-300">
           <Users size={16} /> {t("groups.members", { count: members.data?.length ?? group.memberCount })}
@@ -506,6 +462,131 @@ export function TeamPage() {
   );
 }
 
+// ---------- group settings ----------
+
+function SettingsSection({ title, text, children, danger }: { title: string; text?: string; children: ReactNode; danger?: boolean }) {
+  return (
+    <Card className={cn("p-5", danger && "border-red-200 dark:border-red-900")}>
+      <h2 className={cn("font-semibold", danger && "text-red-700 dark:text-red-400")}>{title}</h2>
+      {text && <p className="mt-1 text-sm text-stone-500 dark:text-neutral-400">{text}</p>}
+      <div className="mt-4">{children}</div>
+    </Card>
+  );
+}
+
+export function SettingsPage() {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const groupId = useGroupId();
+  const me = useMeQuery();
+  const groups = useGroupsQuery();
+  const rename = useRenameGroupMutation();
+  const remove = useRemoveMemberMutation();
+  const deleteGroup = useDeleteGroupMutation();
+  const confirm = useConfirm();
+  const group = groups.data?.find((g) => g.id === groupId);
+  const [name, setName] = useState<string | null>(null);
+  if (!group) return null;
+  const isOwner = group.role === "Owner";
+  const value = name ?? group.name;
+  const changed = value.trim() !== group.name && value.trim().length > 0;
+
+  const saveName = async (event: FormEvent) => {
+    event.preventDefault();
+    try {
+      await rename.mutateAsync(value.trim());
+      setName(null);
+      toast.success(t("settings.saved"));
+    } catch (error) {
+      toast.error(getApiErrorMessage(error));
+    }
+  };
+  const leave = async () => {
+    const ok = await confirm({
+      title: t("team.leaveTitle", { group: group.name }),
+      text: t("team.leaveConfirm"),
+      confirmLabel: t("team.leave"),
+      danger: true,
+    });
+    if (!ok || !me.data) return;
+    try {
+      await remove.mutateAsync(me.data.id);
+      navigate("/", { replace: true });
+    } catch (error) {
+      toast.error(getApiErrorMessage(error));
+    }
+  };
+  const destroy = async () => {
+    const ok = await confirm({
+      title: t("settings.deleteTitle", { group: group.name }),
+      text: t("settings.deleteConfirm"),
+      confirmLabel: t("settings.deleteButton"),
+      danger: true,
+      typeToConfirm: group.name,
+    });
+    if (!ok) return;
+    try {
+      await deleteGroup.mutateAsync(group.id);
+      toast.success(t("settings.deleted", { group: group.name }));
+      navigate("/", { replace: true });
+    } catch (error) {
+      toast.error(getApiErrorMessage(error));
+    }
+  };
+
+  return (
+    <motion.div {...pageMotion} className="max-w-2xl space-y-5">
+      <PageHeader title={t("settings.title")} description={t("settings.description", { group: group.name })} />
+
+      <SettingsSection title={t("settings.nameTitle")} text={isOwner ? t("settings.nameText") : t("settings.nameOwnerOnly")}>
+        <form onSubmit={saveName} className="flex flex-col gap-2 sm:flex-row">
+          <Input
+            value={value}
+            onChange={(e) => setName(e.target.value)}
+            maxLength={100}
+            disabled={!isOwner}
+            aria-label={t("settings.nameTitle")}
+          />
+          {isOwner && (
+            <Button disabled={!changed || rename.isPending} className="shrink-0">
+              {rename.isPending ? t("common.saving") : t("common.save")}
+            </Button>
+          )}
+        </form>
+      </SettingsSection>
+
+      <SettingsSection title={t("settings.inviteTitle")} text={isOwner ? t("settings.inviteText") : t("team.askOwner")}>
+        <Link
+          to={`/g/${group.id}/team`}
+          className="focus-ring inline-flex items-center gap-2 rounded-lg border border-stone-300 px-3.5 py-2 text-sm font-medium hover:bg-stone-50 dark:border-neutral-700 dark:hover:bg-neutral-800"
+        >
+          <Users size={15} /> {t("settings.toTeam")}
+        </Link>
+      </SettingsSection>
+
+      {isOwner ? (
+        <SettingsSection title={t("settings.dangerTitle")} text={t("settings.deleteText")} danger>
+          <Button
+            variant="secondary"
+            onClick={destroy}
+            disabled={deleteGroup.isPending}
+            icon={<Trash2 size={15} />}
+            className="border-red-300 text-red-700 hover:bg-red-50 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950"
+          >
+            {t("settings.deleteButton")}
+          </Button>
+        </SettingsSection>
+      ) : (
+        <SettingsSection title={t("settings.leaveTitle")} text={t("settings.leaveText")} danger>
+          <Button variant="secondary" onClick={leave} disabled={remove.isPending} icon={<LogOut size={15} />}>
+            {t("team.leave")}
+          </Button>
+        </SettingsSection>
+      )}
+    </motion.div>
+  );
+}
+
 // ---------- site admin ----------
 
 const statusStyle: Record<AccountStatus, string> = {
@@ -521,11 +602,16 @@ export function AdminPage() {
   const me = useMeQuery();
   const users = useAdminUsersQuery(tab === "all" ? undefined : tab);
   const setStatus = useSetUserStatusMutation();
+  const confirm = useConfirm();
 
   if (me.data && !me.data.isSiteAdmin) return null;
 
-  const act = (id: string, action: "approve" | "reject" | "ban", username: string) => {
-    if (action === "ban" && !window.confirm(t("admin.banConfirm", { name: username }))) return;
+  const act = async (id: string, action: "approve" | "reject" | "ban", username: string) => {
+    if (
+      action === "ban" &&
+      !(await confirm({ title: t("admin.banTitle", { name: username }), text: t("admin.banConfirm"), confirmLabel: t("admin.ban"), danger: true }))
+    )
+      return;
     setStatus.mutate(
       { id, action },
       {

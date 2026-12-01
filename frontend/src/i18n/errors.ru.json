@@ -8,11 +8,11 @@
   "Subtask.MustHaveAtLeastOneAssignee": "У подзадачи должен быть хотя бы один исполнитель.",
   "Subtask.DoesNotExist": "Подзадача не найдена.",
   "User.InvalidUsername": "Некорректный логин.",
-  "User.InvalidUserName": "Некорректный логин.",
+  "User.InvalidUserName": "Логин: 3–32 символа, латинские буквы, цифры, точка, дефис или _.",
   "User.DoesNotExist": "Пользователь не найден.",
   "User.FailedToLogin": "Неверный логин или пароль.",
   "User.UsernameAlreadyUsed": "Такой логин уже занят.",
-  "User.InvalidPassword": "Некорректный пароль.",
+  "User.InvalidPassword": "Пароль должен быть от 8 до 128 символов.",
   "User.IncorrectCurrentPassword": "Текущий пароль указан неверно.",
   "Telegram.TokenStillValid": "Срок действия токена ещё не истёк. Обновлять его не нужно.",
   "Telegram.TelegramRegistrationLinkStillValid": "Ссылка для подключения Telegram уже создана и ещё действует.",
@@ -32,5 +32,7 @@
   "Group.LastOwnerCannotLeave": "Владелец не может покинуть группу.",
   "Group.InvalidInviteCode": "Код не подходит: проверьте его или попросите новый у владельца группы.",
   "Group.InviteNotFound": "Код приглашения не найден.",
-  "Group.InvalidInviteSettings": "Некорректные настройки приглашения."
+  "Group.InvalidInviteSettings": "Некорректные настройки приглашения.",
+  "Request.MissingCsrfHeader": "Запрос отклонён по соображениям безопасности. Обновите страницу.",
+  "User.CannotChangeAdminStatus": "Администратора нельзя отклонить или заблокировать."
 }

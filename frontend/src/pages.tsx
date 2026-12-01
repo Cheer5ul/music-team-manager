@@ -11,6 +11,7 @@ import {
   Card,
   Input,
   PageHeader,
+  PasswordInput,
 } from "./components";
 import { getApiErrorMessage } from "./api/client";
 import {
@@ -250,8 +251,17 @@ function AuthPage({ register }: { register?: boolean }) {
   const mutation = register && !registerMutation.isSuccess ? registerMutation : loginMutation;
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [repeat, setRepeat] = useState("");
+  const [touched, setTouched] = useState(false);
+  // Same rules as the server, checked as you type so errors never come as a surprise.
+  const usernameOk = /^[A-Za-z0-9_.-]{3,32}$/.test(username);
+  const passwordOk = password.length >= 8 && password.length <= 128;
+  const repeatOk = repeat === password;
+  const formOk = !register || (usernameOk && passwordOk && repeatOk);
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    setTouched(true);
+    if (!formOk) return;
     try {
       // Registration signs in right away, so the user lands on the "waiting for approval" screen.
       if (register && !registerMutation.isSuccess) await registerMutation.mutateAsync({ username, password });
@@ -292,21 +302,49 @@ function AuthPage({ register }: { register?: boolean }) {
           {t("auth.username")}
           <Input
             value={username}
-            onChange={(e) => setUsername(e.target.value)}
+            onChange={(e) => setUsername(e.target.value.trim())}
             className="mt-1.5"
+            autoComplete="username"
+            autoCapitalize="none"
+            spellCheck={false}
             required
           />
+          {register && (
+            <Hint ok={usernameOk} show={touched || username.length > 0}>
+              {t("auth.usernameHint")}
+            </Hint>
+          )}
         </label>
         <label className="block text-sm font-medium">
           {t("auth.password")}
-          <Input
+          <PasswordInput
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             className="mt-1.5"
-            type="password"
+            autoComplete={register ? "new-password" : "current-password"}
             required
           />
+          {register && (
+            <Hint ok={passwordOk} show={touched || password.length > 0}>
+              {t("auth.passwordHint")}
+            </Hint>
+          )}
         </label>
+        {register && (
+          <label className="block text-sm font-medium">
+            {t("auth.repeatPassword")}
+            <PasswordInput
+              value={repeat}
+              onChange={(e) => setRepeat(e.target.value)}
+              className="mt-1.5"
+              autoComplete="new-password"
+              required
+            />
+            {(touched || repeat.length > 0) && !repeatOk && (
+              <span className="mt-1.5 block text-xs font-normal text-red-600">{t("auth.passwordsDiffer")}</span>
+            )}
+          </label>
+        )}
         {mutation.isError && (
           <p className="text-sm text-red-700">
             {getApiErrorMessage(mutation.error)}
@@ -319,6 +357,19 @@ function AuthPage({ register }: { register?: boolean }) {
         </Button>
       </form>
     </AuthShell>
+  );
+}
+function Hint({ ok, show, children }: { ok: boolean; show: boolean; children: React.ReactNode }) {
+  return (
+    <span
+      className={cn(
+        "mt-1.5 flex items-center gap-1.5 text-xs font-normal",
+        !show ? "text-stone-500" : ok ? "text-emerald-700" : "text-red-600",
+      )}
+    >
+      {show && ok && <Check size={12} />}
+      {children}
+    </span>
   );
 }
 export const LoginPage = () => <AuthPage />;

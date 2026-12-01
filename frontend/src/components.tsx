@@ -1,7 +1,7 @@
 import {
   useEffect,
   useState,
-  type ButtonHTMLAttributes,
+  type ComponentProps,
   type HTMLAttributes,
   type InputHTMLAttributes,
   type ReactNode,
@@ -18,7 +18,10 @@ import {
   ListTodo,
   LogOut,
   Moon,
+  Eye,
+  EyeOff,
   Plus,
+  Settings,
   ShieldCheck,
   Sun,
   Users,
@@ -31,20 +34,21 @@ import { apiClient, getApiErrorMessage } from "./api/client";
 import { AnimatePresence, motion } from "framer-motion";
 import axios from "axios";
 import { lastGroup, useAdminUsersQuery, useGroupsQuery, useLogoutMutation, useMeQuery } from "./api/hooks";
+import { useConfirm } from "./confirm";
 
 export function Button({
   className,
   variant = "primary",
   icon,
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & {
+}: ComponentProps<"button"> & {
   variant?: "primary" | "secondary" | "ghost";
   icon?: ReactNode;
 }) {
   return (
     <button
       className={cn(
-        "focus-ring inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition",
+        "focus-ring inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-40",
         variant === "primary" &&
           "bg-stone-900 text-white hover:bg-stone-700 dark:bg-neutral-100 dark:text-neutral-900 dark:hover:bg-neutral-300",
         variant === "secondary" &&
@@ -85,6 +89,38 @@ export function Input({
     />
   );
 }
+/** Password field with a show/hide toggle. */
+export function PasswordInput({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
+  const { t } = useTranslation();
+  const [visible, setVisible] = useState(false);
+  return (
+    <div className={cn("relative", className)}>
+      <Input {...props} type={visible ? "text" : "password"} className="pr-10" />
+      <button
+        type="button"
+        onClick={() => setVisible((v) => !v)}
+        aria-label={visible ? t("auth.hidePassword") : t("auth.showPassword")}
+        title={visible ? t("auth.hidePassword") : t("auth.showPassword")}
+        className="absolute inset-y-0 right-0 grid w-10 place-items-center text-stone-400 hover:text-stone-700 dark:hover:text-neutral-200"
+      >
+        {visible ? <EyeOff size={16} /> : <Eye size={16} />}
+      </button>
+    </div>
+  );
+}
+
+/** Logout behind a confirmation: one stray click should not end the session. */
+export function useConfirmedLogout() {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const confirm = useConfirm();
+  const logout = useLogoutMutation();
+  return async () => {
+    if (!(await confirm({ title: t("auth.logoutConfirm"), confirmLabel: t("auth.logout") }))) return;
+    logout.mutate(undefined, { onSettled: () => navigate("/login", { replace: true }) });
+  };
+}
+
 const avatarColors = ["#d9e1ff", "#d8f3df", "#f6dfc7", "#eeddf5", "#d6eff0"];
 export function Avatar({
   user,
@@ -328,9 +364,8 @@ function AdminLink({ compact }: { compact?: boolean }) {
 
 function UserMenu() {
   const { t } = useTranslation();
-  const navigate = useNavigate();
   const me = useMeQuery();
-  const logout = useLogoutMutation();
+  const logout = useConfirmedLogout();
   if (!me.data) return null;
   return (
     <div className="flex items-center gap-2.5 rounded-lg px-2 py-2">
@@ -340,7 +375,7 @@ function UserMenu() {
         type="button"
         aria-label={t("auth.logout")}
         title={t("auth.logout")}
-        onClick={() => logout.mutate(undefined, { onSettled: () => navigate("/login", { replace: true }) })}
+        onClick={logout}
         className="focus-ring rounded-md p-1.5 text-stone-400 hover:bg-stone-100 hover:text-stone-900 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
       >
         <LogOut size={15} />
@@ -432,6 +467,7 @@ export function AppShell() {
         { to: `/g/${groupId}/today`, label: t("nav.today"), icon: CalendarDays },
         { to: `/g/${groupId}/tasks`, label: t("nav.tasks"), icon: ListTodo },
         { to: `/g/${groupId}/team`, label: t("nav.team"), icon: Users },
+        { to: `/g/${groupId}/settings`, label: t("nav.settings"), icon: Settings },
       ]
     : [];
   const brandClass =

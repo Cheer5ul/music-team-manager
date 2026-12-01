@@ -4,6 +4,7 @@ import type { AdminUser, AccountStatus, Group, GroupMember, Invite } from "../ty
 export const getGroups = async () => (await apiClient.get<Group[]>("/groups")).data;
 export const createGroup = async (name: string) =>
   (await apiClient.post<Group>("/groups", { name })).data;
+export const deleteGroup = (g: string) => apiClient.delete<void>(`/groups/${g}`);
 export const renameGroup = (g: string, name: string) =>
   apiClient.patch<void>(`/groups/${g}`, { name });
 export const joinGroup = async (code: string) =>

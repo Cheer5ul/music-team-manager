@@ -11,6 +11,8 @@ const apiBaseUrl =
 export const apiClient = axios.create({
   baseURL: apiBaseUrl,
   withCredentials: true,
+  // The API rejects state-changing requests without it (CSRF guard).
+  headers: { "X-Requested-With": "XMLHttpRequest" },
 });
 
 apiClient.interceptors.response.use(

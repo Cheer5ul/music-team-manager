@@ -27,6 +27,7 @@ import { getUserStats } from "./users";
 import {
   createGroup,
   createInvite,
+  deleteGroup,
   getAdminUsers,
   getGroups,
   getInvites,
@@ -105,6 +106,16 @@ export function useRenameGroupMutation() {
   return useMutation({
     mutationFn: (name: string) => renameGroup(g, name),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: groupsKey }),
+  });
+}
+export function useDeleteGroupMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (groupId: string) => deleteGroup(groupId),
+    onSuccess: (_, groupId) => {
+      queryClient.removeQueries({ queryKey: ["groups", groupId] });
+      return queryClient.invalidateQueries({ queryKey: groupsKey });
+    },
   });
 }
 export const useMembersQuery = () => {

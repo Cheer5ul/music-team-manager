@@ -8,11 +8,11 @@
   "Subtask.MustHaveAtLeastOneAssignee": "A subtask must have at least one assignee.",
   "Subtask.DoesNotExist": "Subtask not found.",
   "User.InvalidUsername": "Please enter a valid username.",
-  "User.InvalidUserName": "Please enter a valid username.",
+  "User.InvalidUserName": "Username: 3-32 latin letters, digits, dot, dash or _.",
   "User.DoesNotExist": "User not found.",
   "User.FailedToLogin": "Incorrect username or password.",
   "User.UsernameAlreadyUsed": "This username is already in use.",
-  "User.InvalidPassword": "Please enter a valid password.",
+  "User.InvalidPassword": "Password must be 8 to 128 characters.",
   "User.IncorrectCurrentPassword": "The current password is incorrect.",
   "Telegram.TokenStillValid": "The token is still valid; there is no need to update it.",
   "Telegram.TelegramRegistrationLinkStillValid": "Your Telegram registration link has already been created and is still valid.",
@@ -32,5 +32,7 @@
   "Group.LastOwnerCannotLeave": "The owner cannot leave the group.",
   "Group.InvalidInviteCode": "This code does not work: check it or ask the owner for a new one.",
   "Group.InviteNotFound": "Invite code not found.",
-  "Group.InvalidInviteSettings": "Invalid invite settings."
+  "Group.InvalidInviteSettings": "Invalid invite settings.",
+  "Request.MissingCsrfHeader": "The request was blocked for security reasons. Reload the page.",
+  "User.CannotChangeAdminStatus": "A site admin cannot be rejected or blocked."
 }

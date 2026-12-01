@@ -4,7 +4,8 @@
     "today": "Today",
     "tasks": "All tasks",
     "team": "Team",
-    "admin": "Sign-ups"
+    "admin": "Sign-ups",
+    "settings": "Settings"
   },
   "theme": {
     "toLight": "Use light theme",
@@ -75,7 +76,14 @@
     "hasAccount": "Already have an account?",
     "signUp": "Sign up",
     "signIn": "Sign in",
-    "logout": "Log out"
+    "logout": "Log out",
+    "logoutConfirm": "Log out?",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "repeatPassword": "Repeat password",
+    "passwordsDiffer": "Passwords do not match",
+    "usernameHint": "3-32 characters: latin letters, digits, dot, dash or _",
+    "passwordHint": "At least 8 characters"
   },
   "today": {
     "title": "Today",
@@ -106,11 +114,10 @@
     "calculatingLoad": "calculating workload...",
     "calculatingStats": "calculating statistics...",
     "inviteTitle": "Invite to the group",
-    "inviteText": "Create a code and send it to a friend. It is valid for 7 days and is copied right away.",
+    "inviteText": "Create a code and send it to a friend. It is valid for 7 days and copied right away.",
     "newCode": "New code",
     "oneTime": "Single use",
-    "inviteMessage": "Join \"{{group}}\" on TrackFlow: {{url}}\nInvite code: {{code}}",
-    "copied": "Invite copied: paste it into a chat",
+    "copied": "Code {{code}} copied",
     "validUntil": "until {{date}}",
     "usesLeft_one": "{{count}} use left",
     "usesLeft_other": "{{count}} uses left",
@@ -126,11 +133,12 @@
     "done": "done",
     "leave": "Leave",
     "remove": "Remove",
-    "rename": "Rename group",
-    "leaveConfirm": "Leave \"{{group}}\"? You will be unassigned from its tasks.",
-    "removeConfirm": "Remove {{name}} from the group? They will be unassigned from its tasks.",
+    "leaveConfirm": "You will be unassigned from its tasks. You can only come back with a new code.",
+    "removeConfirm": "They will be unassigned from the group's tasks and need a new code to come back.",
     "askOwner": "To invite someone, ask the group owner for a code.",
-    "copyFailed": "Code {{code}} created. Copy it manually: the browser blocked the clipboard."
+    "copyFailed": "Code {{code}} created. Copy it manually: the browser blocked the clipboard.",
+    "leaveTitle": "Leave \"{{group}}\"?",
+    "removeTitle": "Remove {{name}} from the group?"
   },
   "task": {
     "new": "New task",
@@ -146,8 +154,8 @@
     "addSubtask": "Add subtask",
     "editSubtask": "Edit subtask",
     "deleteSubtask": "Delete subtask",
-    "deleteSubtaskConfirm": "Delete this subtask?",
-    "deleteTaskConfirm": "Delete this task and all its subtasks?",
+    "deleteSubtaskConfirm": "Delete the subtask?",
+    "deleteTaskConfirm": "Delete the task with its subtasks?",
     "taskCreateMissingId": "Task was created, but the server did not return its ID for assigning assignees."
   },
   "errors": {
@@ -211,16 +219,40 @@
     "approve": "Approve",
     "reject": "Reject",
     "ban": "Block",
-    "banConfirm": "Block {{name}}? Access is removed immediately.",
+    "banConfirm": "Access is removed immediately, even if they are using the app right now.",
     "done": {
       "approve": "{{name}} approved",
       "reject": "{{name}} rejected",
       "ban": "{{name}} blocked"
     },
-    "badge": "admin"
+    "badge": "admin",
+    "banTitle": "Block {{name}}?"
   },
   "offline": {
     "title": "Cannot reach the server",
     "text": "The server is not responding. It may be waking up, which takes up to a minute. Try again shortly."
+  },
+  "confirm": {
+    "ok": "Yes",
+    "typeToConfirm": "To confirm, type"
+  },
+  "settings": {
+    "title": "Group settings",
+    "description": "Everything about \"{{group}}\"",
+    "nameTitle": "Name",
+    "nameText": "This is how all members see the group.",
+    "nameOwnerOnly": "Only the owner can change the name.",
+    "saved": "Saved",
+    "inviteTitle": "Invites",
+    "inviteText": "Invite codes and members are on the Team page.",
+    "toTeam": "Open Team",
+    "dangerTitle": "Delete group",
+    "deleteText": "The group is deleted with all its tasks. This cannot be undone.",
+    "deleteButton": "Delete group",
+    "deleteTitle": "Delete \"{{group}}\" forever?",
+    "deleteConfirm": "All tasks, subtasks and members of the group will be removed for good.",
+    "deleted": "Group \"{{group}}\" deleted",
+    "leaveTitle": "Leave group",
+    "leaveText": "You will stop seeing the group's tasks. You can come back with a new code."
   }
 }
