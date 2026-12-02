@@ -1,5 +1,5 @@
 import { Navigate, Outlet, Route, Routes, useParams } from "react-router-dom";
-import { useTranslation } from "react-i18next";
+import { BootLoader } from "./boot-loader";
 import { ThemeInitializer, ThemeToaster } from "./components";
 import { AppShell } from "./shell";
 import { LoginPage, RegisterPage } from "./pages";
@@ -8,15 +8,6 @@ import { ProjectLayout, ProjectMembersPage, ProjectSettingsPage, ProjectTasksPag
 import { CalendarPage, MyTasksPage } from "./home-pages";
 import { AccountPage } from "./account-page";
 import { isUnauthorized, useGroupsQuery, useMeQuery } from "./api/hooks";
-
-function Loading() {
-  const { t } = useTranslation();
-  return (
-    <main className="grid min-h-screen place-items-center text-sm text-stone-500">
-      {t("common.loading")}
-    </main>
-  );
-}
 
 /** Signed in and approved, otherwise the matching screen. */
 function SessionGate() {
@@ -27,21 +18,21 @@ function SessionGate() {
     if (session.data.status !== "Approved") return <BlockedScreen />;
     return <Outlet />;
   }
-  if (session.isPending) return <Loading />;
+  if (session.isPending) return <BootLoader />;
   if (isUnauthorized(session.error)) return <Navigate to="/login" replace />;
   return <OfflineScreen onRetry={() => session.refetch()} />;
 }
 
 function PublicRoute({ children }: { children: React.ReactNode }) {
   const session = useMeQuery();
-  if (session.isPending) return <Loading />;
+  if (session.isPending) return <BootLoader />;
   return session.data ? <Navigate to="/" replace /> : <>{children}</>;
 }
 
 /** Home is "my tasks"; without any project, onboarding comes first. */
 function HomeRedirect() {
   const groups = useGroupsQuery();
-  if (groups.isPending) return <Loading />;
+  if (groups.isPending) return <BootLoader />;
   // New users see onboarding once; after "skip" they start with personal tasks.
   const skipped = localStorage.getItem("welcome_skipped") === "1";
   return <Navigate to={groups.data?.length || skipped ? "/tasks" : "/welcome"} replace />;

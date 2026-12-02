@@ -3,7 +3,6 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-do
 import { useTranslation } from "react-i18next";
 import { AnimatePresence, motion } from "framer-motion";
 import {
-  AudioWaveform,
   CalendarDays,
   KeyRound,
   ListChecks,
@@ -15,7 +14,7 @@ import {
   ShieldCheck,
   X,
 } from "lucide-react";
-import { Avatar, ProjectTile, useConfirmedLogout, useDarkMode } from "./components";
+import { Avatar, LogoMark, ProjectTile, useConfirmedLogout, useDarkMode } from "./components";
 import { CreateProjectDialog, JoinProjectDialog } from "./group-pages";
 import { CreateTaskModal } from "./task-modals";
 import { setAppLanguage } from "./i18n";
@@ -160,7 +159,7 @@ function Sidebar() {
     <div className="flex h-full w-full flex-col bg-stone-100/80 px-3 py-4 dark:bg-neutral-900/80">
       <Link to="/tasks" className="mb-6 flex items-center gap-2.5 px-2 font-semibold tracking-tight">
         <span className="grid h-8 w-8 place-items-center rounded-xl bg-stone-900 text-white dark:bg-white dark:text-stone-900">
-          <AudioWaveform size={17} />
+          <LogoMark size={19} />
         </span>
         TrackFlow
       </Link>
@@ -277,7 +276,7 @@ export function AppShell() {
         </button>
         <span className="flex items-center gap-2 font-semibold tracking-tight">
           <span className="grid h-7 w-7 place-items-center rounded-lg bg-stone-900 text-white dark:bg-white dark:text-stone-900">
-            <AudioWaveform size={15} />
+            <LogoMark size={17} />
           </span>
           TrackFlow
         </span>

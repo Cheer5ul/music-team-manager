@@ -5,7 +5,6 @@ import { AnimatePresence, motion } from "framer-motion";
 import { toast } from "sonner";
 import {
   ArrowLeft,
-  AudioWaveform,
   Ban,
   Check,
   Copy,
@@ -23,7 +22,7 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { Avatar, Button, Card, Input, PageHeader, useConfirmedLogout } from "./components";
+import { Avatar, Button, Card, Input, LogoMark, PageHeader, useConfirmedLogout } from "./components";
 import { useConfirm } from "./confirm";
 import { getApiErrorMessage } from "./api/client";
 import {
@@ -167,7 +166,7 @@ export function WelcomePage() {
         <div className="mb-10 flex items-center justify-between">
           <div className="flex items-center gap-2.5 font-semibold tracking-tight">
             <div className="grid h-8 w-8 place-items-center rounded-lg bg-stone-900 text-white dark:bg-neutral-100 dark:text-neutral-900">
-              <AudioWaveform size={17} />
+              <LogoMark size={19} />
             </div>
             {t("appName")}
           </div>

@@ -8,7 +8,7 @@ import {
 } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { AudioWaveform, Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff } from "lucide-react";
 import { Toaster } from "sonner";
 import { cn, gradientFor, initials } from "./lib";
 import { avatarUrl } from "./api/users";
@@ -16,6 +16,21 @@ import type { User } from "./types";
 import { setAppLanguage } from "./i18n";
 import { useLogoutMutation } from "./api/hooks";
 import { useConfirm } from "./confirm";
+
+/** App logo: a note with a fading sound wave; same glyph as public/favicon.svg. */
+export function LogoMark({ size }: { size: number }) {
+  return (
+    <svg width={size} height={size} viewBox="2 2 20 20" fill="currentColor" aria-hidden>
+      <g transform="translate(1 0)">
+        <ellipse cx="5.4" cy="17.2" rx="2.3" ry="1.7" transform="rotate(-20 5.4 17.2)" />
+        <rect x="6.6" y="4.5" width="1.8" height="12.8" rx="0.9" />
+        <rect x="10.1" y="7" width="1.8" height="10" rx="0.9" opacity="0.75" />
+        <rect x="13.6" y="8.5" width="1.8" height="7" rx="0.9" opacity="0.5" />
+        <rect x="17.1" y="10" width="1.8" height="4" rx="0.9" opacity="0.3" />
+      </g>
+    </svg>
+  );
+}
 
 export function Button({
   className,
@@ -268,7 +283,7 @@ export function AuthShell({
       <section className="w-full max-w-sm">
         <div className="mb-8 flex items-center justify-center gap-2.5">
           <div className="grid h-9 w-9 place-items-center rounded-lg bg-stone-900 text-white dark:bg-neutral-100 dark:text-neutral-900">
-            <AudioWaveform size={18} />
+            <LogoMark size={20} />
           </div>
           <span className="font-semibold tracking-tight dark:text-neutral-100">
             {t("appName")}

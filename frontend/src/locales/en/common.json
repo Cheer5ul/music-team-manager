@@ -435,5 +435,10 @@
       "title": "Profile and settings",
       "text": "Photo, theme, language, Telegram. This guide lives here too."
     }
+  },
+  "boot": {
+    "connecting": "Connecting…",
+    "waking": "The server is waking up. On free hosting it falls asleep when nobody has used the site for a while.",
+    "almost": "Almost there — this usually takes up to a minute. Thanks for waiting!"
   }
 }
