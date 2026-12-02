@@ -181,8 +181,7 @@ function Sidebar() {
         )}
       </nav>
 
-      <div data-tour="projects" className="mt-7 flex min-h-0 flex-1 flex-col">
-      <div className="mb-1.5 flex items-center justify-between px-3">
+      <div className="mt-7 mb-1.5 flex items-center justify-between px-3">
         <span className="text-[11px] font-semibold uppercase tracking-wider text-stone-400 dark:text-neutral-500">
           {t("nav.projects")}
         </span>
@@ -205,7 +204,7 @@ function Sidebar() {
             </Link>
           );
         })}
-        <div className="pt-1">
+        <div data-tour="projects" className="pt-1">
           <button onClick={() => setDialog("create")} className={cn(navItem(false), "w-full text-stone-500")}>
             <span className="grid h-6 w-6 place-items-center rounded-md border border-dashed border-stone-300 dark:border-neutral-600">
               <Plus size={12} />
@@ -221,7 +220,6 @@ function Sidebar() {
         </div>
       </nav>
       <CreateProjectDialog open={dialog === "create"} onClose={() => setDialog(null)} />
-      </div>
       <JoinProjectDialog open={dialog === "join"} onClose={() => setDialog(null)} />
 
       <div data-tour="account" className="mt-3 border-t border-stone-200/80 pt-3 dark:border-neutral-800">

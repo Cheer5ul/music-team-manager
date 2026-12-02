@@ -1,3 +1,4 @@
+import i18n from "i18next";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 
@@ -12,13 +13,25 @@ export const formatDate = (date: string) =>
   new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "long" }).format(
     new Date(date),
   );
-export const dueLabel = (date: string) =>
-  new Intl.DateTimeFormat("ru-RU", {
+/** "Сегодня, 18:00", "Завтра, 10:00", "Пт, 12 дек., 22:04"; the year only when it is not this year. */
+export const dueLabel = (date: string, lang = i18n.language) => {
+  const d = new Date(date);
+  const now = new Date();
+  const time = new Intl.DateTimeFormat(lang, { hour: "2-digit", minute: "2-digit" }).format(d);
+  const days = Math.round((startOfDay(d) - startOfDay(now)) / 86_400_000);
+  if (Math.abs(days) <= 1) {
+    const word = new Intl.RelativeTimeFormat(lang, { numeric: "auto" }).format(days, "day");
+    return `${word.charAt(0).toUpperCase()}${word.slice(1)}, ${time}`;
+  }
+  const day = new Intl.DateTimeFormat(lang, {
+    weekday: "short",
     day: "numeric",
     month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(new Date(date));
+    year: d.getFullYear() === now.getFullYear() ? undefined : "numeric",
+  }).format(d);
+  return `${day.charAt(0).toUpperCase()}${day.slice(1)}, ${time}`;
+};
+const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 
 /** Stable hue per id: projects and people keep their color everywhere. */
 export const hueFor = (id: string) =>

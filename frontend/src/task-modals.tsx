@@ -245,6 +245,14 @@ export function CreateTaskModal() {
     </AnimatePresence>
   );
 }
+/** A missed task usually moves to the next day; 18:00 is a sane default to adjust. */
+const tomorrowEvening = () => {
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  d.setHours(18, 0, 0, 0);
+  return d;
+};
+
 export function RecreateTaskModal({
   task,
   onClose,
@@ -256,19 +264,19 @@ export function RecreateTaskModal({
   const recreate = useRecreateTaskMutation();
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [dueDate, setDueDate] = useState("");
+  const [dueDate, setDueDate] = useState(tomorrowEvening);
   const [assigneeIds, setAssigneeIds] = useState<string[]>([]);
   useEffect(() => {
     if (task) {
       setTitle(task.title ?? "");
       setDescription(task.description ?? "");
       setAssigneeIds(task.assignees?.map((user) => user.id) ?? []);
-      setDueDate("");
+      setDueDate(tomorrowEvening());
     }
   }, [task]);
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!task || !dueDate) return;
+    if (!task) return;
     const original = task.assignees?.map((user) => user.id) ?? [];
     const changed =
       assigneeIds.length !== original.length ||
@@ -278,7 +286,7 @@ export function RecreateTaskModal({
       title?: string;
       description?: string;
       assigneeIds?: string[];
-    } = { dueDate: new Date(dueDate).toISOString() };
+    } = { dueDate: dueDate.toISOString() };
     if (title !== (task.title ?? "")) body.title = title;
     if (description !== (task.description ?? ""))
       body.description = description;
@@ -325,16 +333,10 @@ export function RecreateTaskModal({
                   className="mt-1.5 min-h-20 w-full rounded-lg border border-stone-300 px-3 py-2.5 text-sm"
                 />
               </label>
-              <label className="block text-sm font-medium">
-                {t("task.newDueDate")}
-                <Input
-                  value={dueDate}
-                  onChange={(e) => setDueDate(e.target.value)}
-                  className="mt-1.5"
-                  type="datetime-local"
-                  required
-                />
-              </label>
+              <div className="text-sm font-medium">
+                <p className="mb-1.5">{t("task.newDueDate")}</p>
+                <DueDatePicker value={dueDate} onChange={setDueDate} />
+              </div>
               <AssigneePicker value={assigneeIds} onChange={setAssigneeIds} />
               {recreate.isError && (
                 <p className="text-sm text-red-700">

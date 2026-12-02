@@ -41,7 +41,6 @@
     "status": "Статус",
     "created": "Создано",
     "overdue": "Просрочено",
-    "notOverdue": "Не просрочено",
     "completed": "Выполнено",
     "notAssigned": "Исполнители не назначены.",
     "assign": "Назначить",
@@ -193,7 +192,8 @@
     "createdPersonal": "Добавлено в личные задачи",
     "createdIn": "Задача создана в «{{project}}»",
     "confirmDoneTitle": "Задача выполнена?",
-    "confirmDoneButton": "Да, готово"
+    "confirmDoneButton": "Да, готово",
+    "markDone": "Отметить выполненной"
   },
   "errors": {
     "load": "Ошибка загрузки. Попробуйте обновить страницу.",
@@ -351,7 +351,6 @@
     "tabAll": "Все мои",
     "tabPersonal": "Личные",
     "tabProjects": "Из проектов",
-    "showEveryone": "Показать задачи всех участников",
     "hint_all": "Личные задачи и задачи проектов, назначенные на вас",
     "hint_personal": "Видите только вы — для своих дел",
     "hint_projects": "Рабочие задачи из ваших проектов",
@@ -363,16 +362,21 @@
     "overdueCount_few": "{{count}} просрочены",
     "overdueCount_many": "{{count}} просрочено",
     "overdueCount_other": "{{count}} просрочено",
-    "doneHidden_one": "{{count}} выполненная задача скрыта",
-    "doneHidden_few": "{{count}} выполненные задачи скрыты",
-    "doneHidden_many": "{{count}} выполненных задач скрыто",
-    "doneHidden_other": "{{count}} выполненных задач скрыто",
     "empty_all_title": "Свободно",
     "empty_all_text": "Ни личных задач, ни назначенных на вас. Добавьте что-нибудь — например, «Дописать куплет».",
     "empty_personal_title": "Личных задач нет",
     "empty_personal_text": "Сюда — свои дела, которые не нужно показывать команде.",
     "empty_projects_title": "Из проектов ничего",
-    "empty_projects_text": "Когда вас назначат на задачу в проекте, она появится здесь."
+    "empty_projects_text": "Когда вас назначат на задачу в проекте, она появится здесь.",
+    "scopeMine": "Мои",
+    "scopeTeam": "Вся команда",
+    "teamNothingMore": "у других участников активных задач нет",
+    "showDone_one": "Показать выполненные ({{count}})",
+    "showDone_few": "Показать выполненные ({{count}})",
+    "showDone_many": "Показать выполненные ({{count}})",
+    "showDone_other": "Показать выполненные ({{count}})",
+    "hideDone": "Скрыть выполненные",
+    "done": "Выполнено"
   },
   "calendar": {
     "prev": "Предыдущий месяц",
@@ -392,7 +396,10 @@
     "tomorrow": "Завтра",
     "in3days": "Через 3 дня",
     "inWeek": "Через неделю",
-    "time": "Время"
+    "time": "Время",
+    "typeTime": "Ввести время",
+    "setTime": "Готово",
+    "typeHint": "Можно ввести «1930»"
   },
   "tour": {
     "step": "Шаг {{n}} из {{total}}",

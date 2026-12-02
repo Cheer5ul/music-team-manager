@@ -1,7 +1,7 @@
 import { type ReactNode, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AnimatePresence, motion } from "framer-motion";
-import { AlertCircle, CalendarRange, ChevronLeft, ChevronRight, Clock4, FolderKanban, Hourglass, Inbox, Lock, Plus } from "lucide-react";
+import { AlertCircle, CalendarRange, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Clock4, FolderKanban, Hourglass, Inbox, Lock, Plus, Users } from "lucide-react";
 import { Button, Card, EmptyState, Skeleton } from "./components";
 import { useMeQuery, useMyTasksQuery, usePersonalQuery } from "./api/hooks";
 import { cn, colorFor, isSameDay, pageMotion } from "./lib";
@@ -64,6 +64,7 @@ export function MyTasksPage() {
   const split = useSplitTasks();
   const [tab, setTab] = useState<Tab>("all");
   const [everyone, setEveryone] = useState(false);
+  const [showDone, setShowDone] = useState(false);
   const { open, recreate, dialogs } = useTaskDialogs();
   const now = new Date();
   const todayLabel = new Intl.DateTimeFormat(i18n.language, { weekday: "long", day: "numeric", month: "long" }).format(now);
@@ -81,11 +82,13 @@ export function MyTasksPage() {
       today: active.filter((task) => !task.isOverdue && due(task) <= endOfToday),
       week: active.filter((task) => due(task) > endOfToday && due(task) <= endOfWeek),
       later: active.filter((task) => due(task) > endOfWeek),
-      done: source.filter((task) => task.status === "Done").length,
+      // Most recent first: what was just finished is what people look for.
+      done: source.filter((task) => task.status === "Done").sort((a, b) => Date.parse(b.dueDate) - Date.parse(a.dueDate)),
     };
   }, [source]);
   const row = { onOpen: open, onRecreate: recreate, showProject: true };
   const activeCount = buckets.overdue.length + buckets.today.length + buckets.week.length + buckets.later.length;
+  const othersActive = split.projectAll.filter((task) => task.status !== "Done").length - split.projectMine.filter((task) => task.status !== "Done").length;
 
   return (
     <motion.div {...pageMotion}>
@@ -112,10 +115,14 @@ export function MyTasksPage() {
         />
         </div>
         {tab === "projects" && (
-          <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-stone-600 dark:text-neutral-400">
-            <input type="checkbox" checked={everyone} onChange={(e) => setEveryone(e.target.checked)} className="h-4 w-4 accent-stone-900" />
-            {t("home.showEveryone")}
-          </label>
+          <Segmented<"mine" | "team">
+            value={everyone ? "team" : "mine"}
+            onChange={(v) => setEveryone(v === "team")}
+            options={[
+              { value: "mine", label: t("home.scopeMine") },
+              { value: "team", label: t("home.scopeTeam"), icon: <Users size={13} /> },
+            ]}
+          />
         )}
       </div>
 
@@ -124,6 +131,8 @@ export function MyTasksPage() {
         {" · "}
         <span className="text-stone-700 dark:text-neutral-300">{t("home.activeCount", { count: activeCount })}</span>
         {buckets.overdue.length > 0 && <span className="text-red-600 dark:text-red-400"> · {t("home.overdueCount", { count: buckets.overdue.length })}</span>}
+        {/* Says the switch worked even when teammates have nothing open. */}
+        {tab === "projects" && everyone && activeCount > 0 && othersActive === 0 && <span> · {t("home.teamNothingMore")}</span>}
       </p>
 
       {split.isPending ? (
@@ -151,7 +160,27 @@ export function MyTasksPage() {
           <TaskSection title={t("home.later")} icon={<Hourglass size={15} className="text-stone-400" />} tasks={buckets.later} {...row} />
         </div>
       )}
-      {buckets.done > 0 && <p className="mt-8 text-center text-xs text-stone-400">{t("home.doneHidden", { count: buckets.done })}</p>}
+      {buckets.done.length > 0 && (
+        <div className="mt-8">
+          <button
+            onClick={() => setShowDone((v) => !v)}
+            aria-expanded={showDone}
+            className="mx-auto flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-stone-500 transition hover:bg-stone-100 hover:text-stone-800 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+          >
+            <ChevronDown size={14} className={cn("transition", showDone && "rotate-180")} />
+            {showDone ? t("home.hideDone") : t("home.showDone", { count: buckets.done.length })}
+          </button>
+          <AnimatePresence initial={false}>
+            {showDone && (
+              <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
+                <div className="pt-4">
+                  <TaskSection title={t("home.done")} icon={<CheckCircle2 size={15} className="text-emerald-500" />} tasks={buckets.done} {...row} />
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+      )}
       {dialogs}
     </motion.div>
   );

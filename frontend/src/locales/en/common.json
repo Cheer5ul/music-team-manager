@@ -41,7 +41,6 @@
     "status": "Status",
     "created": "Created",
     "overdue": "Overdue",
-    "notOverdue": "Not overdue",
     "completed": "Completed",
     "notAssigned": "No assignees assigned.",
     "assign": "Assign",
@@ -189,7 +188,8 @@
     "createdPersonal": "Added to personal tasks",
     "createdIn": "Task created in \"{{project}}\"",
     "confirmDoneTitle": "Mark the task as done?",
-    "confirmDoneButton": "Yes, done"
+    "confirmDoneButton": "Yes, done",
+    "markDone": "Mark as done"
   },
   "errors": {
     "load": "Loading failed. Please refresh the page.",
@@ -345,7 +345,6 @@
     "tabAll": "All mine",
     "tabPersonal": "Personal",
     "tabProjects": "From projects",
-    "showEveryone": "Show everyone's tasks",
     "hint_all": "Your personal tasks and project tasks assigned to you",
     "hint_personal": "Only you see these",
     "hint_projects": "Work tasks from your projects",
@@ -353,14 +352,19 @@
     "activeCount_other": "{{count}} active",
     "overdueCount_one": "{{count}} overdue",
     "overdueCount_other": "{{count}} overdue",
-    "doneHidden_one": "{{count}} completed task hidden",
-    "doneHidden_other": "{{count}} completed tasks hidden",
     "empty_all_title": "All clear",
     "empty_all_text": "No personal tasks and nothing assigned to you. Add something, e.g. \"Finish the verse\".",
     "empty_personal_title": "No personal tasks",
     "empty_personal_text": "Things you do not need to show the team go here.",
     "empty_projects_title": "Nothing from projects",
-    "empty_projects_text": "When you are assigned to a project task, it shows up here."
+    "empty_projects_text": "When you are assigned to a project task, it shows up here.",
+    "scopeMine": "Mine",
+    "scopeTeam": "Whole team",
+    "teamNothingMore": "teammates have nothing else open",
+    "showDone_one": "Show completed ({{count}})",
+    "showDone_other": "Show completed ({{count}})",
+    "hideDone": "Hide completed",
+    "done": "Completed"
   },
   "calendar": {
     "prev": "Previous month",
@@ -378,7 +382,10 @@
     "tomorrow": "Tomorrow",
     "in3days": "In 3 days",
     "inWeek": "In a week",
-    "time": "Time"
+    "time": "Time",
+    "typeTime": "Type a time",
+    "setTime": "Set",
+    "typeHint": "Try typing \"1930\""
   },
   "tour": {
     "step": "Step {{n}} of {{total}}",

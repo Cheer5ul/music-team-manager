@@ -1,7 +1,7 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AnimatePresence, motion } from "framer-motion";
-import { Check, Clock3, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Check, Clock3, Pencil, Plus, RotateCcw, Trash2, X } from "lucide-react";
 import { Avatar, AvatarGroup, Button, Card, Input } from "./components";
 import { getApiErrorMessage } from "./api/client";
 import {
@@ -12,23 +12,20 @@ import {
   useDeleteTaskMutation,
   useSubtaskStatusMutation,
   useTaskQuery,
+  useTaskStatusMutation,
   useUpdateSubtaskMutation,
   useUpdateTaskMutation,
   useUsersQuery,
 } from "./api/hooks";
 import { useConfirm } from "./confirm";
-import { cn } from "./lib";
+import { cn, dueLabel } from "./lib";
+import { DueDatePicker } from "./date-picker";
+import { StatusPill } from "./task-list";
 import type { Subtask, Task, TaskStatus, User } from "./types";
 const statusKey: Record<TaskStatus, string> = {
   ToDo: "status.todo",
   InProgress: "status.inProgress",
   Done: "status.done",
-};
-const asInputDate = (value: string) => {
-  const date = new Date(value);
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000)
-    .toISOString()
-    .slice(0, 16);
 };
 function UserPicker({
   selected,
@@ -257,8 +254,15 @@ function Subtasks({
       );
   };
   return (
-    <section className="border-t border-stone-200 pt-5">
-      <h3 className="font-medium">{t("task.subtasks")}</h3>
+    <section className="border-t border-stone-200 pt-5 dark:border-neutral-800">
+      <h3 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-stone-400 dark:text-neutral-500">
+        {t("task.subtasks")}
+        {subtasks.length > 0 && (
+          <span className="normal-case tracking-normal text-stone-500">
+            {subtasks.filter((s) => s.status === "Done").length} / {subtasks.length}
+          </span>
+        )}
+      </h3>
       <div className="mt-3 space-y-2">
         {subtasks.length ? (
           subtasks.map((subtask) => (
@@ -322,15 +326,15 @@ function EditTaskForm({
   const remove = useDeleteTaskMutation();
   const [title, setTitle] = useState(task.title ?? "");
   const [description, setDescription] = useState(task.description ?? "");
-  const [dueDate, setDueDate] = useState(asInputDate(task.dueDate));
+  const [dueDate, setDueDate] = useState(() => new Date(task.dueDate));
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const body: { title?: string; description?: string; dueDate?: string } = {};
     if (title !== (task.title ?? "")) body.title = title;
     if (description !== (task.description ?? ""))
       body.description = description;
-    if (dueDate !== asInputDate(task.dueDate))
-      body.dueDate = new Date(dueDate).toISOString();
+    if (dueDate.getTime() !== new Date(task.dueDate).getTime())
+      body.dueDate = dueDate.toISOString();
     if (!Object.keys(body).length) return close();
     update.mutate({ id: task.id, body }, { onSuccess: close });
   };
@@ -352,15 +356,10 @@ function EditTaskForm({
           onChange={(event) => setDescription(event.target.value)}
         />
       </label>
-      <label className="block text-sm font-medium">
-        {t("common.dueDate")}
-        <Input
-          className="mt-1.5"
-          type="datetime-local"
-          value={dueDate}
-          onChange={(event) => setDueDate(event.target.value)}
-        />
-      </label>
+      <div className="text-sm font-medium">
+        <p className="mb-1.5">{t("common.dueDate")}</p>
+        <DueDatePicker value={dueDate} onChange={setDueDate} />
+      </div>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <Button
           type="button"
@@ -392,6 +391,34 @@ function EditTaskForm({
     </form>
   );
 }
+/** "Created …" as a quiet note, and the main action always in reach. */
+function TaskFooter({ task, created }: { task: Task; created: string }) {
+  const { t } = useTranslation();
+  const confirm = useConfirm();
+  const status = useTaskStatusMutation();
+  const done = task.status === "Done";
+  const toggle = async () => {
+    if (!done && !(await confirm({ title: t("task.confirmDoneTitle"), text: task.title ?? undefined, confirmLabel: t("task.confirmDoneButton") })))
+      return;
+    status.mutate({ id: task.id, status: done ? "ToDo" : "Done" });
+  };
+  return (
+    <div className="mt-6 flex flex-col-reverse gap-3 border-t border-stone-200 pt-4 sm:flex-row sm:items-center sm:justify-between dark:border-neutral-800">
+      <p className="text-xs text-stone-400 dark:text-neutral-500">
+        {t("common.created")} {created}
+      </p>
+      <Button
+        variant={done ? "secondary" : "primary"}
+        disabled={status.isPending}
+        onClick={() => void toggle()}
+        icon={done ? <RotateCcw size={15} /> : <Check size={15} />}
+      >
+        {done ? t("task.reopen") : t("task.markDone")}
+      </Button>
+    </div>
+  );
+}
+
 export function TaskDetailsModal({
   taskId,
   editInitially = false,
@@ -469,48 +496,28 @@ export function TaskDetailsModal({
                       />
                     ) : (
                       <>
-                        <h3 className="break-words text-xl font-semibold">
+                        <h3 className={cn("break-words text-xl font-semibold leading-snug", task.status === "Done" && "text-stone-400 line-through")}>
                           {task.title ?? t("task.noTitle")}
                         </h3>
+                        {/* What matters first, side by side: status and when it is due. */}
+                        <div className="mt-3 flex flex-wrap items-center gap-2">
+                          <StatusPill task={task} />
+                          <span
+                            className={cn(
+                              "inline-flex items-center gap-1.5 rounded-full bg-stone-100 px-2.5 py-0.5 text-xs font-medium text-stone-700 dark:bg-neutral-800 dark:text-neutral-200",
+                              task.isOverdue && "bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300",
+                            )}
+                          >
+                            <Clock3 size={13} /> {dueLabel(task.dueDate)}
+                          </span>
+                        </div>
                         {task.description && (
-                          <p className="mt-2 break-words whitespace-pre-wrap text-sm leading-6 text-stone-600">
+                          <p className="mt-4 break-words whitespace-pre-wrap rounded-xl bg-stone-50 px-4 py-3 text-sm leading-6 text-stone-700 dark:bg-neutral-800/50 dark:text-neutral-300">
                             {task.description}
                           </p>
                         )}
-                        <div className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
-                          <p>
-                            <span className="text-stone-500">
-                              {t("common.dueDate")}:{" "}
-                            </span>
-                            <Clock3 className="mr-1 inline" size={14} />
-                            {fullDate(task.dueDate)}
-                          </p>
-                          <p>
-                            <span className="text-stone-500">
-                              {t("common.created")}:{" "}
-                            </span>
-                            {fullDate(task.createdAt)}
-                          </p>
-                          <p>
-                            <span className="text-stone-500">
-                              {t("common.status")}:{" "}
-                            </span>
-                            {t(statusKey[task.status])}
-                          </p>
-                          <p>
-                            {task.isOverdue ? (
-                              <span className="font-medium text-red-600">
-                                {t("common.overdue")}
-                              </span>
-                            ) : (
-                              <span className="text-emerald-700">
-                                {t("common.notOverdue", "Not overdue")}
-                              </span>
-                            )}
-                          </p>
-                        </div>
-                        <div className="mt-5 mb-6">
-                          <p className="text-sm font-medium">
+                        <div className="mt-6 mb-6">
+                          <p className="text-xs font-semibold uppercase tracking-wider text-stone-400 dark:text-neutral-500">
                             {t("common.assignees")}
                           </p>
                           <TaskAssignees task={task} />
@@ -519,6 +526,7 @@ export function TaskDetailsModal({
                           taskId={task.id}
                           subtasks={task.subtasks ?? []}
                         />
+                        <TaskFooter task={task} created={fullDate(task.createdAt)} />
                       </>
                     )}
                   </div>

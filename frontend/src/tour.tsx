@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { AnimatePresence, motion } from "framer-motion";
 import { Button } from "./components";
+import { cn } from "./lib";
 import { useFinishTourMutation, useMeQuery } from "./api/hooks";
 
 /** Each step lights up the first visible element with data-tour="<target>". */
@@ -37,6 +38,7 @@ export function OnboardingTour() {
   const location = useLocation();
   const [step, setStep] = useState(0);
   const [rect, setRect] = useState<DOMRect | null>(null);
+  const [measured, setMeasured] = useState(false); // avoids a flash of the centred card before the target is found
   const active = me.data?.status === "Approved" && me.data.onboardingDoneAt === null && !finish.isPending;
   const name = STEPS[step];
 
@@ -47,9 +49,16 @@ export function OnboardingTour() {
 
   useLayoutEffect(() => {
     if (!active) return;
-    const update = () => setRect(findTarget(name));
+    const update = () => {
+      const r = findTarget(name);
+      setRect(r);
+      if (r) setMeasured(true);
+    };
     update();
-    const timer = window.setTimeout(update, 250); // page enter animation moves things a bit
+    const timer = window.setTimeout(() => {
+      update();
+      setMeasured(true);
+    }, 250); // page enter animation moves things a bit
     window.addEventListener("resize", update);
     window.addEventListener("scroll", update, true);
     return () => {
@@ -77,20 +86,21 @@ export function OnboardingTour() {
 
   return (
     <div className="fixed inset-0 z-[60]" role="dialog" aria-modal="true" aria-labelledby="tour-title">
-      {/* Blocks clicks on the app while the tour is open. */}
-      <div className="absolute inset-0" />
+      {/* Blocks clicks on the app; dims it itself when there is no target to cut out (phone layout). */}
+      <div className={cn("absolute inset-0 transition-colors", !rect && "bg-stone-950/60")} />
       <motion.div
         className="pointer-events-none absolute rounded-xl ring-2 ring-white/80"
         initial={false}
         animate={
           rect
             ? { left: rect.left - PAD, top: rect.top - PAD, width: rect.width + PAD * 2, height: rect.height + PAD * 2, opacity: 1 }
-            : { left: window.innerWidth / 2, top: window.innerHeight / 2, width: 0, height: 0, opacity: 1 }
+            : { left: window.innerWidth / 2, top: window.innerHeight / 2, width: 0, height: 0, opacity: 0 }
         }
         transition={{ type: "spring", stiffness: 320, damping: 34 }}
         style={{ boxShadow: "0 0 0 9999px rgba(12, 10, 9, 0.62)" }}
       />
       <AnimatePresence mode="wait">
+        {measured && (
         <motion.div
           key={step}
           initial={{ opacity: 0, y: 6 }}
@@ -124,6 +134,7 @@ export function OnboardingTour() {
             </Button>
           </div>
         </motion.div>
+        )}
       </AnimatePresence>
     </div>
   );
