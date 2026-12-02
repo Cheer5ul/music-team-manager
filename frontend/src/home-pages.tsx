@@ -11,7 +11,7 @@ import { TaskSection, useTaskDialogs } from "./task-list";
 /** Opens the global new-task dialog, optionally on a given day. */
 export const newTask = (due?: Date) => window.dispatchEvent(new CustomEvent("open-new-task", { detail: { due } }));
 
-function Segmented<T extends string>({ value, options, onChange }: { value: T; options: { value: T; label: string; icon?: ReactNode }[]; onChange: (v: T) => void }) {
+function Segmented<T extends string>({ value, options, onChange }: { value: T; options: { value: T; label: string; icon?: ReactNode; badge?: number }[]; onChange: (v: T) => void }) {
   return (
     <div className="inline-flex rounded-xl bg-stone-200/60 p-1 text-sm dark:bg-neutral-800">
       {options.map((o) => (
@@ -25,6 +25,11 @@ function Segmented<T extends string>({ value, options, onChange }: { value: T; o
         >
           {o.icon}
           {o.label}
+          {!!o.badge && (
+            <span className="rounded-full bg-stone-300/70 px-1.5 text-[11px] leading-[18px] font-medium tabular-nums text-stone-600 dark:bg-neutral-600 dark:text-neutral-200">
+              {o.badge}
+            </span>
+          )}
         </button>
       ))}
     </div>
@@ -120,7 +125,7 @@ export function MyTasksPage() {
             onChange={(v) => setEveryone(v === "team")}
             options={[
               { value: "mine", label: t("home.scopeMine") },
-              { value: "team", label: t("home.scopeTeam"), icon: <Users size={13} /> },
+              { value: "team", label: t("home.scopeTeam"), icon: <Users size={13} />, badge: everyone ? 0 : othersActive },
             ]}
           />
         )}
@@ -147,9 +152,23 @@ export function MyTasksPage() {
           title={t(`home.empty_${tab}_title`)}
           text={t(`home.empty_${tab}_text`)}
           action={
-            <Button onClick={() => newTask()} icon={<Plus size={16} />}>
-              {t("task.new")}
-            </Button>
+            <div className="flex flex-col items-center gap-3">
+              <Button onClick={() => newTask()} icon={<Plus size={16} />}>
+                {t("task.new")}
+              </Button>
+              {/* Teammates' tasks hide behind "Whole team": say they exist instead of showing a bare "empty". */}
+              {tab !== "personal" && !everyone && othersActive > 0 && (
+                <button
+                  onClick={() => {
+                    setTab("projects");
+                    setEveryone(true);
+                  }}
+                  className="text-sm text-stone-500 underline-offset-4 hover:text-stone-900 hover:underline dark:text-neutral-400 dark:hover:text-neutral-100"
+                >
+                  {t("home.teamHasTasks", { count: othersActive })}
+                </button>
+              )}
+            </div>
           }
         />
       ) : (

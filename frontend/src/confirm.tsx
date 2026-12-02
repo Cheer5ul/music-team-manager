@@ -9,6 +9,7 @@ export interface ConfirmOptions {
   title: string;
   text?: string;
   confirmLabel?: string;
+  cancelLabel?: string;
   danger?: boolean;
   /** The user must type this exact text first: for actions that destroy a lot. */
   typeToConfirm?: string;
@@ -42,10 +43,15 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!options) return;
-    const onKey = (event: KeyboardEvent) => event.key === "Escape" && close(false);
-    window.addEventListener("keydown", onKey);
+    // Capture + stop: Esc closes only this question, not the dialog underneath.
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.stopPropagation();
+      close(false);
+    };
+    window.addEventListener("keydown", onKey, true);
     if (!options.typeToConfirm) confirmButton.current?.focus();
-    return () => window.removeEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey, true);
   }, [options]);
 
   const blocked = Boolean(options?.typeToConfirm) && typed.trim() !== options?.typeToConfirm;
@@ -99,7 +105,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
                 )}
                 <div className="mt-6 flex justify-end gap-2">
                   <Button variant="secondary" onClick={() => close(false)}>
-                    {t("common.cancel")}
+                    {options.cancelLabel ?? t("common.cancel")}
                   </Button>
                   <Button
                     ref={confirmButton}

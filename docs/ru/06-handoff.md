@@ -2,6 +2,9 @@
 
 Начни новый чат фразой: **«Прочитай docs/ru/06-handoff.md и продолжай»**.
 
+> **Самое свежее — `docs/ru/08-feedback-2026-12-03.md`** (3 дек.): что закрыто, длительность задач и
+> перетаскивание в календаре, живые обновления, порядок работ.
+>
 > **Сначала прочитай `docs/ru/07-feedback-2026-12-02.md`** — свежий отзыв владельца (2 дек.): баг удаления,
 > предупреждение «нет исполнителя», счётчик «Вся команда», тосты, детали задачи, новый выбор времени, тексты тура.
 > Там же порядок работ и список того, что владелец ещё не проверил руками — напомнить ему.
@@ -41,6 +44,10 @@ JwtOptions__SecretKey=local-dev-only-secret-key-long-enough-for-hs256 JwtOptions
 TelegramOptions__BotToken=123456:fake TelegramOptions__BotUsername=fake_bot Admin__Username=admin \
 dotnet run --project music-time-manager.API --no-launch-profile
 ```
+
+Порт 55432 попал в зарезервированный Windows диапазон (55350–55449, `netsh int ipv4 show excludedportrange protocol=tcp`).
+С 3 дек. та же база (тот же том) работает в контейнере `mtm-dev-pg-56` на порту **56432**:
+`docker start mtm-dev-pg-56`, в строке подключения `Port=56432`.
 
 Фронт: `npm --prefix frontend run dev` → http://127.0.0.1:5173. Окружение `Local` не читает user secrets (там DEV-бот и DEV-база).
 

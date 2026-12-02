@@ -21,7 +21,7 @@
     "ru": "RU"
   },
   "common": {
-    "loading": "Server is waking up (Render free tier). This may take around 30–60 seconds. Thank you for your patience!",
+    "loading": "Loading...",
     "cancel": "Cancel",
     "save": "Save",
     "saving": "Saving...",
@@ -44,6 +44,7 @@
     "completed": "Completed",
     "notAssigned": "No assignees assigned.",
     "assign": "Assign",
+    "change": "Change",
     "unassigned": "Unassigned",
     "search": "Search",
     "retry": "Retry"
@@ -184,6 +185,15 @@
     "where": "Where",
     "reopen": "Reopen",
     "completedToast": "\"{{title}}\" done",
+    "deletedToast": "Task \"{{title}}\" deleted",
+    "noAssigneeTitle": "Nobody is assigned",
+    "author": "Author",
+    "editing": "Editing",
+    "addDescription": "Add description",
+    "subtasksProgress": "{{done}} of {{total}}",
+    "noAssigneeText": "Create the task without an assignee?",
+    "noAssigneeCreate": "Create without assignee",
+    "noAssigneePick": "Choose assignee",
     "undo": "Undo",
     "createdPersonal": "Added to personal tasks",
     "createdIn": "Task created in \"{{project}}\"",
@@ -361,6 +371,8 @@
     "scopeMine": "Mine",
     "scopeTeam": "Whole team",
     "teamNothingMore": "teammates have nothing else open",
+    "teamHasTasks_one": "Your team has {{count}} open task — show",
+    "teamHasTasks_other": "Your team has {{count}} open tasks — show",
     "showDone_one": "Show completed ({{count}})",
     "showDone_other": "Show completed ({{count}})",
     "hideDone": "Hide completed",
@@ -401,27 +413,27 @@
     "again": "Show the guide again",
     "myTasks": {
       "title": "My tasks",
-      "text": "Your home screen: everything you need to do — personal to-dos and project tasks assigned to you. The number shows what is left."
+      "text": "Everything you need to do: personal and from projects."
     },
     "newTask": {
       "title": "New task",
-      "text": "Add a task with a title, due date and subtasks. Start with something small, like \"Finish the verse\"."
+      "text": "Add a task: title, due date, subtasks."
     },
     "tabs": {
       "title": "Personal and projects",
-      "text": "Only you see personal tasks. Project tasks are shared with every member. Switch between them here."
+      "text": "Only you see personal tasks; project ones the whole team sees."
     },
     "projects": {
       "title": "Projects",
-      "text": "A project is a shared space for your band or co-writers. Create one, or join with an invite code from a friend."
+      "text": "Create a project for your band or join with a code."
     },
     "calendar": {
       "title": "Calendar",
-      "text": "All due dates on one grid: see which weeks are free and which are packed. You can add a task right on a day."
+      "text": "All due dates on one grid, by the hour too."
     },
     "account": {
       "title": "Profile and settings",
-      "text": "Photo, username, password, theme, language and Telegram alerts. You can reopen this guide here too."
+      "text": "Photo, theme, language, Telegram. This guide lives here too."
     }
   }
 }

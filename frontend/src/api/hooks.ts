@@ -336,9 +336,17 @@ export function useUpdateTaskMutation() {
   });
 }
 export function useDeleteTaskMutation() {
+  const queryClient = useQueryClient();
   const g = useGroupId();
-  const refresh = useRefreshTasks();
-  return useMutation({ mutationFn: (id: string) => deleteTask(g, id), onSuccess: refresh });
+  return useMutation({
+    mutationFn: (id: string) => deleteTask(g, id),
+    onSuccess: (_, id) => {
+      // Skip the deleted task's own detail: refetching it 404s with retries, which used to keep the dialog stuck open.
+      void queryClient.invalidateQueries({ queryKey: tasksKey(g), predicate: (q) => q.queryKey[4] !== id });
+      // Not awaited, so the caller closes the dialog at once.
+      void queryClient.invalidateQueries({ queryKey: myTasksKey });
+    },
+  });
 }
 export function useAssignTaskUsersMutation() {
   const g = useGroupId();

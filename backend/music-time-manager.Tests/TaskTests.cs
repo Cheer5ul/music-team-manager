@@ -42,6 +42,22 @@ public class TaskTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Task_without_assignees_is_created()
+    {
+        var client = await factory.CreateApprovedClient();
+        var g = $"/groups/{await client.CreateGroup()}";
+
+        var create = await client.PostAsJsonAsync($"{g}/tasks",
+            new { title = "Nobody yet", dueDate = DateTime.UtcNow.AddDays(1), description = (string?)null });
+        Assert.Equal(HttpStatusCode.OK, create.StatusCode);
+
+        var listed = (await client.GetFromJsonAsync<List<ListedTask>>($"{g}/tasks"))!.Single();
+        Assert.Empty(listed.Assignees);
+        var details = await client.GetAsync($"{g}/tasks/{listed.Id}");
+        Assert.Equal(HttpStatusCode.OK, details.StatusCode);
+    }
+
+    [Fact]
     public async Task Task_with_past_due_date_is_rejected()
     {
         var client = await factory.CreateApprovedClient();

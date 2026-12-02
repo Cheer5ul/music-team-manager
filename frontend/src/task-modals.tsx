@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Avatar, Button, Card, Input } from "./components";
 import { getApiErrorMessage } from "./api/client";
 import { useMatch } from "react-router-dom";
+import { useConfirm } from "./confirm";
 import { toast } from "sonner";
 import {
   GroupProvider,
@@ -22,14 +23,19 @@ import type { Task } from "./types";
 function AssigneePicker({
   value,
   onChange,
+  highlight = false,
 }: {
   value: string[];
   onChange: (ids: string[]) => void;
+  highlight?: boolean;
 }) {
   const { t } = useTranslation();
   const users = useUsersQuery();
   return (
-    <fieldset>
+    <fieldset
+      ref={(el) => { if (highlight) el?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }}
+      className={cn("-mx-2 rounded-xl px-2 py-1.5 transition", highlight && "bg-amber-50 ring-2 ring-amber-400 dark:bg-amber-950/30")}
+    >
       <legend className="text-sm font-medium">
         {t("common.assignees")}{" "}
         <span className="font-normal text-stone-400">
@@ -97,8 +103,20 @@ function CreateTaskForm({ personal, initialDue, assignMe, projectName, onDone }:
   const [dueDate, setDueDate] = useState<Date>(initialDue);
   // Outside a project page the author is the natural assignee, so the task lands in "my tasks".
   const [assigneeIds, setAssigneeIds] = useState<string[]>(assignMe && me.data ? [me.data.id] : []);
+  const confirm = useConfirm();
+  const [nudge, setNudge] = useState(false);
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    // Unassigned project tasks are allowed but easy to create by accident: ask once. Personal ones are yours anyway.
+    if (!personal && !assigneeIds.length) {
+      const ok = await confirm({
+        title: t("task.noAssigneeTitle"),
+        text: t("task.noAssigneeText"),
+        confirmLabel: t("task.noAssigneeCreate"),
+        cancelLabel: t("task.noAssigneePick"),
+      });
+      if (!ok) return setNudge(true);
+    }
     try {
       await create.mutateAsync({
         task: {
@@ -138,7 +156,13 @@ function CreateTaskForm({ personal, initialDue, assignMe, projectName, onDone }:
         <p className="mb-1.5 text-sm font-medium">{t("common.dueDate")}</p>
         <DueDatePicker value={dueDate} onChange={setDueDate} />
       </div>
-      {!personal && <AssigneePicker value={assigneeIds} onChange={setAssigneeIds} />}
+      {!personal && (
+        <AssigneePicker
+          value={assigneeIds}
+          highlight={nudge && !assigneeIds.length}
+          onChange={setAssigneeIds}
+        />
+      )}
       {create.isError && <p className="text-sm text-red-700">{getApiErrorMessage(create.error)}</p>}
       <div className="flex justify-end gap-2 pt-1">
         <Button type="button" variant="secondary" onClick={onDone}>
