@@ -375,7 +375,11 @@
     "mine": "Mine",
     "all": "All tasks",
     "free": "No tasks: a free day.",
-    "addOnDay": "Task on this day"
+    "addOnDay": "Task on this day",
+    "view": "View",
+    "view_list": "List",
+    "view_day": "By hour",
+    "addAt": "New task at {{time}}"
   },
   "date": {
     "today": "Today",

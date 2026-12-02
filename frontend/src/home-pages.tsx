@@ -1,10 +1,10 @@
-import { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AnimatePresence, motion } from "framer-motion";
-import { AlertCircle, CalendarRange, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Clock4, FolderKanban, Hourglass, Inbox, Lock, Plus, Users } from "lucide-react";
+import { AlertCircle, CalendarRange, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, CalendarClock, Clock4, List, FolderKanban, Hourglass, Inbox, Lock, Plus, Users } from "lucide-react";
 import { Button, Card, EmptyState, Skeleton } from "./components";
 import { useMeQuery, useMyTasksQuery, usePersonalQuery } from "./api/hooks";
-import { cn, colorFor, isSameDay, pageMotion } from "./lib";
+import { cn, colorFor, hueFor, isSameDay, pageMotion } from "./lib";
 import type { Task } from "./types";
 import { TaskSection, useTaskDialogs } from "./task-list";
 
@@ -205,6 +205,111 @@ function monthGrid(month: Date) {
 
 const isWeekend = (d: Date) => d.getDay() === 0 || d.getDay() === 6;
 
+const VIEW_KEY = "calendar_day_view";
+const HOUR_PX = 44;
+
+/** Overlapping tasks share the width, like a day view in a calendar app. Blocks are drawn one hour long. */
+function layoutDay(tasks: Task[]) {
+  const start = (t: Task) => { const d = new Date(t.dueDate); return d.getHours() * 60 + d.getMinutes(); };
+  const placed: { task: Task; top: number; lane: number; lanes: number }[] = [];
+  let cluster: typeof placed = [];
+  let clusterEnd = -1;
+  let laneEnds: number[] = [];
+  const close = () => cluster.forEach((p) => (p.lanes = laneEnds.length));
+  for (const task of [...tasks].sort((a, b) => start(a) - start(b))) {
+    const s = start(task);
+    if (s >= clusterEnd) {
+      close();
+      cluster = [];
+      laneEnds = [];
+    }
+    let lane = laneEnds.findIndex((end) => end <= s);
+    if (lane === -1) lane = laneEnds.push(0) - 1;
+    laneEnds[lane] = s + 60;
+    clusterEnd = Math.max(clusterEnd, s + 60);
+    const item = { task, top: s, lane, lanes: 1 };
+    cluster.push(item);
+    placed.push(item);
+  }
+  close();
+  return placed;
+}
+
+function DayTimeline({ day, tasks, onOpen }: { day: Date; tasks: Task[]; onOpen: (t: Task) => void }) {
+  const { t, i18n } = useTranslation();
+  const scroller = useRef<HTMLDivElement>(null);
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(new Date()), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+  const isToday = isSameDay(day, now);
+  const placed = layoutDay(tasks);
+  const fmtTime = (d: Date) => new Intl.DateTimeFormat(i18n.language, { hour: "2-digit", minute: "2-digit" }).format(d);
+  // Open at the current hour today, otherwise at the first task (or the morning), with an hour of context above.
+  useEffect(() => {
+    const anchor = isToday ? now.getHours() * 60 : placed[0]?.top ?? 9 * 60;
+    if (scroller.current) scroller.current.scrollTop = Math.max(0, ((anchor - 60) / 60) * HOUR_PX);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [day.toDateString()]);
+  const createAt = (hour: number) => {
+    const due = new Date(day);
+    due.setHours(hour, 0, 0, 0);
+    newTask(due);
+  };
+  return (
+    <div ref={scroller} className="relative mt-4 max-h-[440px] overflow-y-auto overscroll-contain rounded-lg border border-stone-200/80 dark:border-neutral-800">
+      <div className="relative" style={{ height: 24 * HOUR_PX }}>
+        {Array.from({ length: 24 }, (_, h) => (
+          <button
+            key={h}
+            onClick={() => createAt(h)}
+            title={t("calendar.addAt", { time: `${String(h).padStart(2, "0")}:00` })}
+            className="group absolute inset-x-0 flex border-t border-stone-100 text-left first:border-t-0 hover:bg-stone-50 dark:border-neutral-800/80 dark:hover:bg-neutral-800/40"
+            style={{ top: h * HOUR_PX, height: HOUR_PX }}
+          >
+            <span className="w-11 shrink-0 -translate-y-2 pr-2 text-right text-[10px] tabular-nums text-stone-400 group-first:translate-y-0.5">
+              {h > 0 && `${String(h).padStart(2, "0")}:00`}
+            </span>
+            <Plus size={13} className="mt-1 text-stone-300 opacity-0 transition group-hover:opacity-100" />
+          </button>
+        ))}
+        {placed.map(({ task, top, lane, lanes }) => {
+          const hue = hueFor(task.groupId ?? "");
+          const done = task.status === "Done";
+          return (
+            <button
+              key={task.id}
+              onClick={() => onOpen(task)}
+              className={cn(
+                "absolute overflow-hidden rounded-md border-l-[3px] px-2 py-1 text-left text-xs leading-tight shadow-sm transition hover:brightness-95 dark:hover:brightness-110",
+                done && "opacity-50",
+              )}
+              style={{
+                top: (top / 60) * HOUR_PX + 1,
+                height: HOUR_PX - 2,
+                left: `calc(2.75rem + (100% - 2.75rem - 4px) * ${lane / lanes})`,
+                width: `calc((100% - 2.75rem - 4px) / ${lanes} - 2px)`,
+                background: `hsl(${hue} 55% 52% / 0.16)`,
+                borderColor: `hsl(${hue} 45% 48%)`,
+              }}
+            >
+              <span className={cn("block truncate font-semibold text-stone-800 dark:text-neutral-100", done && "line-through")}>{task.title ?? t("task.noTitle")}</span>
+              <span className={cn("block truncate", task.isOverdue ? "text-red-600 dark:text-red-400" : "text-stone-500 dark:text-neutral-400")}>{fmtTime(new Date(task.dueDate))}</span>
+            </button>
+          );
+        })}
+        {isToday && (
+          <div className="pointer-events-none absolute right-0 left-10 z-10 flex items-center" style={{ top: ((now.getHours() * 60 + now.getMinutes()) / 60) * HOUR_PX }}>
+            <span className="-ml-1 h-2 w-2 rounded-full bg-red-500" />
+            <span className="h-px flex-1 bg-red-500" />
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function CalendarPage() {
   const { t, i18n } = useTranslation();
   const split = useSplitTasks();
@@ -215,6 +320,12 @@ export function CalendarPage() {
   const [selected, setSelected] = useState(today);
   const [direction, setDirection] = useState(0);
   const { open, dialogs } = useTaskDialogs();
+  // A display preference, so localStorage is fine here.
+  const [view, setViewState] = useState<"list" | "day">(() => (localStorage.getItem(VIEW_KEY) === "day" ? "day" : "list"));
+  const setView = (v: "list" | "day") => {
+    localStorage.setItem(VIEW_KEY, v);
+    setViewState(v);
+  };
 
   const tasks = scope === "mine" ? [...split.personal, ...split.projectMine] : [...split.personal, ...split.projectAll];
   const days = monthGrid(month);
@@ -346,8 +457,32 @@ export function CalendarPage() {
         </Card>
 
         <Card className="h-fit p-5">
-          <p className="text-xs font-medium uppercase tracking-wider text-stone-400">{isSameDay(selected, today) ? t("calendar.today") : cap(fmt({ weekday: "long" }, selected))}</p>
-          <h2 className="mt-0.5 text-lg font-semibold">{fmt({ day: "numeric", month: "long" }, selected)}</h2>
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <p className="text-xs font-medium uppercase tracking-wider text-stone-400">{isSameDay(selected, today) ? t("calendar.today") : cap(fmt({ weekday: "long" }, selected))}</p>
+              <h2 className="mt-0.5 text-lg font-semibold">{fmt({ day: "numeric", month: "long" }, selected)}</h2>
+            </div>
+            <div className="flex rounded-lg bg-stone-100 p-0.5 dark:bg-neutral-800" role="group" aria-label={t("calendar.view")}>
+              {(["list", "day"] as const).map((v) => (
+                <button
+                  key={v}
+                  onClick={() => setView(v)}
+                  aria-pressed={view === v}
+                  title={t(`calendar.view_${v}`)}
+                  aria-label={t(`calendar.view_${v}`)}
+                  className={cn(
+                    "grid h-7 w-8 place-items-center rounded-md transition",
+                    view === v ? "bg-white text-stone-900 shadow-sm dark:bg-neutral-600 dark:text-white" : "text-stone-400 hover:text-stone-700 dark:hover:text-neutral-200",
+                  )}
+                >
+                  {v === "list" ? <List size={15} /> : <CalendarClock size={15} />}
+                </button>
+              ))}
+            </div>
+          </div>
+          {view === "day" ? (
+            <DayTimeline day={selected} tasks={dayTasks} onOpen={open} />
+          ) : (
           <div className="mt-4 space-y-2">
             {dayTasks.length ? (
               dayTasks.map((task) => (
@@ -370,6 +505,7 @@ export function CalendarPage() {
               <p className="py-3 text-sm text-stone-500 dark:text-neutral-400">{t("calendar.free")}</p>
             )}
           </div>
+          )}
           <Button variant="secondary" className="mt-4 w-full" onClick={newOnSelected} icon={<Plus size={15} />}>
             {t("calendar.addOnDay")}
           </Button>
