@@ -449,5 +449,9 @@
     "connecting": "Connecting…",
     "waking": "The server is waking up. On free hosting it falls asleep when nobody has used the site for a while.",
     "almost": "Almost there — this usually takes up to a minute. Thanks for waiting!"
+  },
+  "live": {
+    "created": "{{name}} added a task in “{{project}}”",
+    "open": "Open"
   }
 }

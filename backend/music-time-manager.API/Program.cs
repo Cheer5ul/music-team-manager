@@ -85,6 +85,7 @@ builder.Services.AddScoped<IGroupService, GroupService>();
 
 // Handlers
 builder.Services.AddScoped<IFailureHandler, FailureHandler>();
+builder.Services.AddSingleton<music_time_manager.API.Events.LiveEvents>();
 
 builder.Services.AddScoped<IJwtProvider, JwtProvider>();
 builder.Services.AddScoped<IPasswordHasher, PasswordHasher>();

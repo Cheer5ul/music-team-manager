@@ -118,4 +118,31 @@ public class TaskTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.OK, clear.StatusCode);
         Assert.Null((await client.GetFromJsonAsync<Timed>($"{g}/tasks/{task.Id}"))!.DurationMinutes);
     }
+
+    private record InviteCode(string Code);
+
+    [Fact]
+    public async Task Other_member_gets_a_live_event_when_a_task_is_created()
+    {
+        var owner = await factory.CreateApprovedClient();
+        var groupId = await owner.CreateGroup();
+        var invite = await (await owner.PostAsJsonAsync($"/groups/{groupId}/invites", new { })).Content.ReadFromJsonAsync<InviteCode>();
+        var guest = await factory.CreateApprovedClient();
+        Assert.Equal(HttpStatusCode.OK, (await guest.PostAsJsonAsync("/groups/join", new { code = invite!.Code })).StatusCode);
+
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        using var stream = await guest.GetAsync("/events", HttpCompletionOption.ResponseHeadersRead, timeout.Token);
+        Assert.Equal(HttpStatusCode.OK, stream.StatusCode);
+        Assert.Equal("text/event-stream", stream.Content.Headers.ContentType?.MediaType);
+        using var reader = new StreamReader(await stream.Content.ReadAsStreamAsync(timeout.Token));
+
+        await owner.PostAsJsonAsync($"/groups/{groupId}/tasks", new { title = "Live one", dueDate = DateTime.UtcNow.AddDays(1) });
+
+        string? line;
+        while ((line = await reader.ReadLineAsync(timeout.Token)) is not null && line != "event: tasks") { }
+        Assert.Equal("event: tasks", line);
+        var data = await reader.ReadLineAsync(timeout.Token);
+        Assert.Contains("\"kind\":\"created\"", data);
+        Assert.Contains(groupId.ToString(), data);
+    }
 }

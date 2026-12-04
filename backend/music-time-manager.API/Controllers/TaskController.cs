@@ -14,6 +14,7 @@ namespace music_time_manager.API.Controllers;
 [ApiController]
 [Route("groups/{groupId:guid}/tasks")]
 [GroupMember]
+[music_time_manager.API.Events.TaskEvents]
 public class TaskController : ControllerBase
 {
     private readonly ITaskService _taskService;

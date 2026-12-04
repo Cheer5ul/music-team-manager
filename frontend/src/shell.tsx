@@ -148,7 +148,7 @@ function Sidebar() {
   const myTasks = useMyTasksQuery(false);
   const personalId = usePersonalQuery().data?.groupId;
   const isAdmin = Boolean(me.data?.isSiteAdmin);
-  const pending = useAdminUsersQuery("Pending");
+  const pending = useAdminUsersQuery("Pending", isAdmin);
   // Same rule as the "My tasks" page: personal list plus project tasks assigned to me.
   const activeMine = (myTasks.data ?? []).filter(
     (task) => task.status !== "Done" && (task.groupId === personalId || task.assignees?.some((a) => a.id === me.data?.id)),

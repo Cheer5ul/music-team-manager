@@ -12,6 +12,7 @@ namespace music_time_manager.API.Controllers;
 [ApiController]
 [Route("groups/{groupId:guid}/subtasks")]
 [GroupMember]
+[music_time_manager.API.Events.TaskEvents]
 public class SubtaskController : ControllerBase
 {
     private readonly ISubtaskService _subtaskService;

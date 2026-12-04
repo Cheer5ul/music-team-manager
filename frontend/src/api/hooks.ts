@@ -243,8 +243,9 @@ export const useMyTasksQuery = (assignedOnly: boolean) =>
   useQuery({ queryKey: [...myTasksKey, assignedOnly], queryFn: () => getMyTasks(assignedOnly) });
 
 // ---------- admin ----------
-export const useAdminUsersQuery = (status?: AccountStatus) =>
-  useQuery({ queryKey: ["admin", "users", status ?? "all"], queryFn: () => getAdminUsers(status) });
+// Only site admins may call it; for everyone else it is a 403 on every refetch.
+export const useAdminUsersQuery = (status?: AccountStatus, enabled = true) =>
+  useQuery({ queryKey: ["admin", "users", status ?? "all"], queryFn: () => getAdminUsers(status), enabled });
 export function useSetUserStatusMutation() {
   const queryClient = useQueryClient();
   return useMutation({

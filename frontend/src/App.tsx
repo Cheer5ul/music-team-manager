@@ -7,11 +7,13 @@ import { AdminPage, BlockedScreen, OfflineScreen, PendingScreen, WelcomePage } f
 import { ProjectLayout, ProjectMembersPage, ProjectSettingsPage, ProjectTasksPage } from "./project-pages";
 import { CalendarPage, MyTasksPage } from "./home-pages";
 import { AccountPage } from "./account-page";
+import { useLiveEvents } from "./live-events";
 import { isUnauthorized, useGroupsQuery, useMeQuery } from "./api/hooks";
 
 /** Signed in and approved, otherwise the matching screen. */
 function SessionGate() {
   const session = useMeQuery();
+  useLiveEvents(session.data?.status === "Approved" ? session.data.id : undefined);
   // Keep showing the app while a background refetch fails; a server restart is not a logout.
   if (session.data) {
     if (session.data.status === "Pending") return <PendingScreen />;
