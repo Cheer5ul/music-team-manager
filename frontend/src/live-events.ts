@@ -25,7 +25,13 @@ export function useLiveEvents(myId: string | undefined) {
     if (!myId) return;
     const source = new EventSource(`${apiBaseUrl}/events`, { withCredentials: true });
     let dropped = false;
-    source.addEventListener("error", () => (dropped = true));
+    let planned = false;
+    // The server ends each stream after a while so its auth check runs again; that reconnect needs no refetch.
+    source.addEventListener("bye", () => (planned = true));
+    source.addEventListener("error", () => {
+      dropped = !planned;
+      planned = false;
+    });
     source.addEventListener("open", () => {
       if (dropped) void queryClient.invalidateQueries();
       dropped = false;
