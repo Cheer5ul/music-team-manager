@@ -2,6 +2,8 @@ using System.Net;
 using System.Net.Http.Json;
 using music_time_manager.Core.Models;
 using music_time_manager.Tests.Infrastructure;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.DependencyInjection;
 using Task = System.Threading.Tasks.Task;
 
 namespace music_time_manager.Tests;
@@ -144,4 +146,32 @@ public class SecurityTests(ApiFactory factory)
     }
 
     private record InviteCode(string Code);
+
+    [Fact]
+    public async Task Reads_have_their_own_larger_limit_and_writes_stay_limited()
+    {
+        await using var limited = factory.WithWebHostBuilder(b => b.UseSetting("RateLimiting:Enabled", "true"));
+        var client = limited.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("https://localhost"),
+            HandleCookies = true,
+        });
+        client.DefaultRequestHeaders.Add("X-Requested-With", "XMLHttpRequest");
+        await client.RegisterAndLogin();
+        var me = await client.GetMe();
+        using (var scope = limited.Services.CreateScope())
+            await scope.ServiceProvider.GetRequiredService<music_time_manager.Persistence.Repositories.IUserRepository>()
+                .UpdateStatus(me.Id, UserStatus.Approved, CancellationToken.None);
+
+        // More reads than the old shared bucket (120) allowed: a busy screen must not hit 429.
+        for (var i = 0; i < 200; i++)
+            Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/auth/me")).StatusCode);
+
+        // Writes use a separate, smaller bucket that reads did not drain.
+        var statuses = new List<HttpStatusCode>();
+        for (var i = 0; i < 130; i++)
+            statuses.Add((await client.PutAsync("/users/me/onboarding", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, statuses[0]);
+        Assert.Contains(HttpStatusCode.TooManyRequests, statuses);
+    }
 }

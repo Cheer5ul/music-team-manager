@@ -15,8 +15,6 @@ export function parseTime(raw: string): string | null {
   return h < 24 && m < 60 ? `${pad(h)}:${pad(m)}` : null;
 }
 
-const TIMES = Array.from({ length: 48 }, (_, i) => `${String(Math.floor(i / 2)).padStart(2, "0")}:${i % 2 ? "30" : "00"}`);
-
 /** Due date picker: quick presets, a small month view and a time list; replaces the browser widget. */
 export function DueDatePicker({ value, onChange }: { value: Date; onChange: (d: Date) => void }) {
   const { t, i18n } = useTranslation();
@@ -102,7 +100,7 @@ export function DueDatePicker({ value, onChange }: { value: Date; onChange: (d: 
       <AnimatePresence initial={false}>
         {panel === "time" && (
           <motion.div key="time" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
-            <TimePanel value={time} onPick={(v) => { setTime(v); setPanel(null); }} />
+            <TimePanel value={time} onChange={setTime} onDone={() => setPanel(null)} />
           </motion.div>
         )}
         {open && (
@@ -155,67 +153,172 @@ export function DueDatePicker({ value, onChange }: { value: Date; onChange: (d: 
   );
 }
 
-/** Quick times, a typed field ("1930" works) and a 30-minute grid scrolled to the current value. */
-function TimePanel({ value, onPick }: { value: string; onPick: (hhmm: string) => void }) {
+const HOURS = Array.from({ length: 24 }, (_, i) => i);
+const MINUTES = Array.from({ length: 12 }, (_, i) => i * 5);
+const ROW = 36;
+
+/** Quick times, a typed field ("1930" works) and two wheels, hours | minutes; every change applies at once. */
+function TimePanel({ value, onChange, onDone }: { value: string; onChange: (hhmm: string) => void; onDone: () => void }) {
   const { t } = useTranslation();
   const [draft, setDraft] = useState(value);
-  const grid = useRef<HTMLDivElement>(null);
   const parsed = parseTime(draft);
-  useEffect(() => {
-    const el = grid.current?.querySelector<HTMLElement>('[data-near="true"]');
-    if (el && grid.current) grid.current.scrollTop = el.offsetTop - grid.current.clientHeight / 2 + el.clientHeight / 2;
-  }, []);
   const [h, m] = value.split(":").map(Number);
-  const nearest = TIMES[Math.min(47, h * 2 + Math.round(m / 30))];
-  const chip = (v: string) =>
-    cn(
-      "h-8 rounded-lg text-sm tabular-nums transition",
-      v === value ? "bg-stone-900 font-semibold text-white dark:bg-white dark:text-stone-900" : "hover:bg-stone-100 dark:hover:bg-neutral-800",
-    );
+  const set = (hh: number, mm: number) => {
+    const v = `${pad(hh)}:${pad(mm)}`;
+    setDraft(v);
+    onChange(v);
+  };
   return (
     <div className="mt-2 rounded-xl border border-stone-200 p-3 dark:border-neutral-800">
       <div className="flex items-center gap-2">
         <input
           value={draft}
-          onChange={(e) => setDraft(e.target.value)}
+          onChange={(e) => {
+            setDraft(e.target.value);
+            const v = parseTime(e.target.value);
+            if (v) onChange(v);
+          }}
           onKeyDown={(e) => {
             if (e.key === "Enter") {
               e.preventDefault();
-              if (parsed) onPick(parsed);
+              if (parsed) onDone();
             }
           }}
+          onFocus={(e) => e.target.select()}
           inputMode="numeric"
           aria-label={t("date.typeTime")}
-          placeholder="18:30"
+          placeholder={t("date.typeHint")}
           className={cn(
-            "focus-ring w-24 rounded-lg border bg-white px-2.5 py-1.5 text-center text-sm tabular-nums dark:bg-neutral-950",
+            "focus-ring w-28 rounded-lg border bg-white px-2.5 py-1.5 text-center text-sm tabular-nums dark:bg-neutral-950",
             draft && !parsed ? "border-red-400" : "border-stone-300 dark:border-neutral-700",
           )}
         />
         <button
           type="button"
-          disabled={!parsed}
-          onClick={() => parsed && onPick(parsed)}
-          className="rounded-lg px-2.5 py-1.5 text-sm font-medium text-stone-700 transition hover:bg-stone-100 disabled:opacity-30 dark:text-neutral-200 dark:hover:bg-neutral-800"
+          onClick={onDone}
+          className="ml-auto rounded-lg px-2.5 py-1.5 text-sm font-medium text-stone-700 transition hover:bg-stone-100 dark:text-neutral-200 dark:hover:bg-neutral-800"
         >
           {t("date.setTime")}
         </button>
-        <span className="ml-auto hidden text-xs text-stone-400 sm:block">{t("date.typeHint")}</span>
       </div>
       <div className="mt-3 grid grid-cols-5 gap-1">
         {QUICK_TIMES.map((v) => (
-          <button key={v} type="button" onClick={() => onPick(v)} className={cn(chip(v), "border border-stone-200 dark:border-neutral-700")}>
+          <button
+            key={v}
+            type="button"
+            onClick={() => {
+              onChange(v);
+              onDone();
+            }}
+            className={cn(
+              "h-8 rounded-lg border text-sm tabular-nums transition",
+              v === value ? "border-stone-900 bg-stone-900 font-semibold text-white dark:border-white dark:bg-white dark:text-stone-900" : "border-stone-200 hover:bg-stone-100 dark:border-neutral-700 dark:hover:bg-neutral-800",
+            )}
+          >
             {v}
           </button>
         ))}
       </div>
-      <div ref={grid} className="relative mt-2 grid max-h-44 grid-cols-4 gap-1 overflow-y-auto border-t border-stone-100 pt-2 dark:border-neutral-800">
-        {TIMES.map((v) => (
-          <button key={v} type="button" data-near={v === nearest} onClick={() => onPick(v)} className={chip(v)}>
-            {v}
-          </button>
-        ))}
+      <div className="relative mt-3 flex items-stretch justify-center gap-1">
+        {/* Selection band behind the centre row of both wheels. */}
+        <div aria-hidden className="pointer-events-none absolute inset-x-0 rounded-lg bg-stone-100 dark:bg-neutral-800" style={{ top: ROW * 2, height: ROW }} />
+        <Wheel items={HOURS} value={h} onChange={(hh) => set(hh, m)} label={t("date.hours")} />
+        <span aria-hidden className="relative z-10 self-center text-lg font-semibold text-stone-400">:</span>
+        {/* Minutes step by 5; a typed odd minute (22:04) stays until this wheel is moved. */}
+        <Wheel items={MINUTES} value={Math.round(m / 5) * 5 % 60} onChange={(mm) => set(h, mm)} label={t("date.minutes")} />
       </div>
+    </div>
+  );
+}
+
+/** Scroll-snapping column, five rows tall, with the value in the middle row; arrow keys step it. */
+function Wheel({ items, value, onChange, label }: { items: number[]; value: number; onChange: (v: number) => void; label: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const timer = useRef<number | undefined>(undefined);
+  const latest = useRef({ value, onChange });
+  latest.current = { value, onChange };
+  const mounted = useRef(false);
+  const index = Math.max(0, items.indexOf(value));
+
+  // Follow outside changes (typed time, quick chips); instant on open, smooth afterwards.
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const top = index * ROW;
+    if (Math.abs(el.scrollTop - top) > 2) el.scrollTo({ top, behavior: mounted.current ? "smooth" : "auto" });
+    mounted.current = true;
+  }, [index]);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  // A mouse notch scrolls ~100px (three rows); step one row per notch, trackpads by accumulated distance.
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    let acc = 0;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const dy = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
+      // Mouse: ~100px per notch, one step each. Trackpad: small deltas, one step per row travelled.
+      let steps = 0;
+      if (Math.abs(dy) >= 50) steps = Math.sign(dy) * Math.max(1, Math.round(Math.abs(dy) / 100));
+      else if (Math.abs((acc += dy)) >= ROW * 0.8) steps = Math.sign(acc);
+      if (!steps) return;
+      const { value: v, onChange: change } = latest.current;
+      const next = items[(((Math.max(0, items.indexOf(v)) + steps) % items.length) + items.length) % items.length];
+      // Fast notches arrive before React re-renders; step from the value just sent.
+      latest.current = { ...latest.current, value: next };
+      change(next);
+      acc = 0;
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [items]);
+
+  const onScroll = () => {
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => {
+      const el = ref.current;
+      if (!el) return;
+      const next = items[Math.min(items.length - 1, Math.max(0, Math.round(el.scrollTop / ROW)))];
+      if (next !== latest.current.value) latest.current.onChange(next);
+    }, 90);
+  };
+  const step = (by: number) => onChange(items[(index + by + items.length) % items.length]);
+
+  return (
+    <div
+      ref={ref}
+      role="spinbutton"
+      tabIndex={0}
+      aria-label={label}
+      aria-valuenow={value}
+      aria-valuetext={pad(value)}
+      aria-valuemin={items[0]}
+      aria-valuemax={items[items.length - 1]}
+      onScroll={onScroll}
+      onKeyDown={(e) => {
+        const by = { ArrowUp: -1, ArrowDown: 1, PageUp: -3, PageDown: 3 }[e.key];
+        if (by) {
+          e.preventDefault();
+          step(by);
+        }
+      }}
+      className="focus-ring relative z-10 w-16 snap-y snap-mandatory overflow-y-auto overscroll-contain rounded-lg [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      style={{ height: ROW * 5, paddingBlock: ROW * 2 }}
+    >
+      {items.map((v) => (
+        <div
+          key={v}
+          onClick={() => onChange(v)}
+          className={cn(
+            "flex cursor-pointer snap-center items-center justify-center tabular-nums transition-colors",
+            v === value ? "text-xl font-semibold text-stone-900 dark:text-white" : "text-base text-stone-400 hover:text-stone-600 dark:text-neutral-500 dark:hover:text-neutral-300",
+          )}
+          style={{ height: ROW }}
+        >
+          {pad(v)}
+        </div>
+      ))}
     </div>
   );
 }

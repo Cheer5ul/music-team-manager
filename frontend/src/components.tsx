@@ -8,7 +8,7 @@ import {
 } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Eye, EyeOff } from "lucide-react";
+import { Check, Eye, EyeOff } from "lucide-react";
 import { Toaster } from "sonner";
 import { cn, gradientFor, initials } from "./lib";
 import { avatarUrl } from "./api/users";
@@ -266,7 +266,35 @@ export function ThemeInitializer() {
 }
 export function ThemeToaster() {
   const [dark] = useDarkMode();
-  return <Toaster theme={dark ? "dark" : "light"} richColors position="bottom-right" />;
+  // Inverted pill: dark glass on the light theme, light glass on the dark one; color only in the small icon.
+  return (
+    <Toaster
+      theme={dark ? "dark" : "light"}
+      position="bottom-center"
+      gap={8}
+      icons={{
+        success: <Check className="size-4 text-emerald-400 dark:text-emerald-600" strokeWidth={2.5} />,
+        error: <span className="block size-2 rounded-full bg-red-500" />,
+        info: <span className="block size-2 rounded-full bg-stone-400" />,
+        warning: <span className="block size-2 rounded-full bg-amber-400" />,
+      }}
+      toastOptions={{
+        unstyled: true,
+        classNames: {
+          toast:
+            "flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-sm shadow-lg shadow-stone-900/10 backdrop-blur-md " +
+            "bg-stone-900/85 text-stone-50 dark:bg-stone-100/90 dark:text-stone-900",
+          icon: "flex size-4 shrink-0 items-center justify-center",
+          content: "min-w-0 flex-1",
+          title: "leading-snug",
+          description: "mt-0.5 text-xs opacity-70",
+          actionButton:
+            "shrink-0 font-medium underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none",
+          cancelButton: "shrink-0 opacity-70 hover:opacity-100",
+        },
+      }}
+    />
+  );
 }
 export function AuthShell({
   title,

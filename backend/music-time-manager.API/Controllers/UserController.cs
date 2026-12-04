@@ -99,7 +99,7 @@ public class UserController : ControllerBase
     [Authorize]
     [GroupMember]
     [HttpGet("/groups/{groupId:guid}/members/{userId:guid}/stats")]
-    [EnableRateLimiting("get-stats")]
+    [EnableRateLimiting("per-user")]
     public async Task<ActionResult<UserStatsResponse>> GetStats(Guid groupId, Guid userId, CancellationToken ct)
     {
         var result = await _userService.GetStats(groupId, userId, ct);

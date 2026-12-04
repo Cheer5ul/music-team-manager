@@ -124,60 +124,33 @@ builder.Services.AddRateLimiter(options =>
         }
     };
 
-    options.AddPolicy("per-user", (httpContext =>
+    options.AddPolicy("per-user", httpContext =>
     {
         if (!rateLimitingEnabled) return RateLimitPartition.GetNoLimiter("disabled");
 
         string? userId = httpContext.User.FindFirstValue("userId");
+        if (string.IsNullOrWhiteSpace(userId))
+            return RateLimitPartition.GetFixedWindowLimiter(
+                $"anon:{httpContext.Connection.RemoteIpAddress}",
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1) });
 
-        if (!string.IsNullOrWhiteSpace(userId))
-        {
-            return RateLimitPartition.GetTokenBucketLimiter(
-                userId,
-                // Every screen loads several resources; 10 per minute made normal clicking hit 429.
-                _ => new TokenBucketRateLimiterOptions()
-                {
-                    TokenLimit = 120,
-                    TokensPerPeriod = 60,
-                    ReplenishmentPeriod = TimeSpan.FromMinutes(1)
-                });
-        }
-
-        return RateLimitPartition.GetFixedWindowLimiter(
-            "anonymous",
-            _ => new FixedWindowRateLimiterOptions()
+        // Reads get their own, larger bucket: one screen fires many GETs (members page loads stats per member),
+        // and a shared bucket made normal browsing hit 429.
+        bool isRead = HttpMethods.IsGet(httpContext.Request.Method) || HttpMethods.IsHead(httpContext.Request.Method);
+        return isRead
+            ? RateLimitPartition.GetTokenBucketLimiter($"read:{userId}", _ => new TokenBucketRateLimiterOptions
             {
-                PermitLimit = 5,
-                Window = TimeSpan.FromSeconds(10)
-            });
-    }));
-
-    options.AddPolicy("get-stats", (httpContext =>
-    {
-        if (!rateLimitingEnabled) return RateLimitPartition.GetNoLimiter("disabled");
-
-        string? userId = httpContext.User.FindFirstValue("userId");
-
-        if (!string.IsNullOrWhiteSpace(userId))
-        {
-            return RateLimitPartition.GetTokenBucketLimiter(
-                userId,
-                _ => new TokenBucketRateLimiterOptions()
-                {
-                    TokenLimit = 40,
-                    TokensPerPeriod = 15,
-                    ReplenishmentPeriod = TimeSpan.FromMinutes(1)
-                });
-        }
-
-        return RateLimitPartition.GetFixedWindowLimiter(
-            "anonymous",
-            _ => new FixedWindowRateLimiterOptions()
+                TokenLimit = 600,
+                TokensPerPeriod = 300,
+                ReplenishmentPeriod = TimeSpan.FromMinutes(1)
+            })
+            : RateLimitPartition.GetTokenBucketLimiter($"write:{userId}", _ => new TokenBucketRateLimiterOptions
             {
-                PermitLimit = 5,
-                Window = TimeSpan.FromSeconds(10)
+                TokenLimit = 120,
+                TokensPerPeriod = 60,
+                ReplenishmentPeriod = TimeSpan.FromMinutes(1)
             });
-    }));
+    });
 
     // Invite codes must not be brute-forced: few attempts per user.
     options.AddPolicy("join", httpContext => !rateLimitingEnabled
