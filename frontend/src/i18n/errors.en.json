@@ -37,5 +37,12 @@
   "Request.MissingCsrfHeader": "The request was blocked for security reasons. Reload the page.",
   "User.CannotChangeAdminStatus": "A site admin cannot be rejected or blocked.",
   "User.InvalidAvatar": "The photo must be a JPG, PNG or WebP up to 512 KB.",
-  "Group.PersonalProject": "Personal tasks cannot be shared, renamed or deleted."
+  "Group.PersonalProject": "Personal tasks cannot be shared, renamed or deleted.",
+  "Release.InvalidTitle": "Enter a release title (up to 100 characters).",
+  "Release.InvalidDate": "The date is too far away — at most 3 years from today.",
+  "Release.InvalidStep": "Enter a step title (up to 100 characters).",
+  "Release.TooManySteps": "A release can have at most 30 steps.",
+  "Release.InvalidOrder": "The step order is out of date — refresh the page.",
+  "Release.NotFound": "Release not found.",
+  "Release.StepNotFound": "Step not found — it may have been deleted."
 }

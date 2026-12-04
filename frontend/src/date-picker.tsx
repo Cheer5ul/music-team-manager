@@ -35,17 +35,24 @@ export function timeRange(start: Date, minutes?: number | null, locale?: string)
 /**
  * Due date picker: quick presets, a small month view and hour | minute wheels; replaces the browser widget.
  * With onDurationChange it also offers a length, so the task fills a block in the day view.
+ * Release screens pass their own presets, allow past days (work already done) and hide the time.
  */
 export function DueDatePicker({
   value,
   onChange,
   duration,
   onDurationChange,
+  presets: customPresets,
+  allowPast = false,
+  hideTime = false,
 }: {
   value: Date;
   onChange: (d: Date) => void;
   duration?: number | null;
   onDurationChange?: (minutes: number | null) => void;
+  presets?: { label: string; date: Date }[];
+  allowPast?: boolean;
+  hideTime?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   // Only one panel at a time keeps the dialog short.
@@ -60,9 +67,7 @@ export function DueDatePicker({
     d.setHours(value.getHours(), value.getMinutes(), 0, 0);
     onChange(d);
   };
-  const preset = (days: number) => {
-    const d = new Date();
-    d.setDate(d.getDate() + days);
+  const preset = (d: Date) => {
     setDay(d);
     setMonth(new Date(d.getFullYear(), d.getMonth(), 1));
   };
@@ -79,26 +84,30 @@ export function DueDatePicker({
   const days = Array.from({ length: cells }, (_, i) => new Date(month.getFullYear(), month.getMonth(), 1 - offset + i));
   const fmt = (o: Intl.DateTimeFormatOptions, d: Date) => new Intl.DateTimeFormat(i18n.language, o).format(d);
   const label = fmt({ weekday: "short", day: "numeric", month: "long" }, value);
-  const presets: [string, number][] = [["date.today", 0], ["date.tomorrow", 1], ["date.in3days", 3], ["date.inWeek", 7]];
+  const presets =
+    customPresets ??
+    ([["date.today", 0], ["date.tomorrow", 1], ["date.in3days", 3], ["date.inWeek", 7]] as const).map(([key, n]) => {
+      const date = new Date();
+      date.setDate(date.getDate() + n);
+      return { label: t(key), date };
+    });
 
   return (
     <div>
       <div className="flex flex-wrap gap-1.5">
-        {presets.map(([key, n]) => {
-          const d = new Date();
-          d.setDate(d.getDate() + n);
+        {presets.map(({ label: text, date: d }) => {
           const active = isSameDay(d, value);
           return (
             <button
-              key={key}
+              key={text}
               type="button"
-              onClick={() => preset(n)}
+              onClick={() => preset(d)}
               className={cn(
                 "rounded-full border px-3 py-1 text-xs font-medium transition",
                 active ? "border-stone-900 bg-stone-900 text-white dark:border-white dark:bg-white dark:text-stone-900" : "border-stone-200 text-stone-600 hover:border-stone-300 dark:border-neutral-700 dark:text-neutral-300",
               )}
             >
-              {t(key)}
+              {text}
             </button>
           );
         })}
@@ -113,7 +122,7 @@ export function DueDatePicker({
           <CalendarDays size={16} className="text-stone-400" />
           <span className="first-letter:uppercase">{label}</span>
         </button>
-        <button
+        {!hideTime && <button
           type="button"
           onClick={() => setPanel((p) => (p === "time" ? null : "time"))}
           aria-expanded={panel === "time"}
@@ -125,7 +134,7 @@ export function DueDatePicker({
         >
           <Clock3 size={16} className="text-stone-400" />
           {timeRange(value, duration)}
-        </button>
+        </button>}
       </div>
       {onDurationChange && (
         <div className="mt-2 flex flex-wrap items-center gap-1.5" role="group" aria-label={t("date.duration")}>
@@ -172,7 +181,7 @@ export function DueDatePicker({
                   </span>
                 ))}
                 {days.map((day) => {
-                  const past = day < new Date(today.getFullYear(), today.getMonth(), today.getDate());
+                  const past = !allowPast && day < new Date(today.getFullYear(), today.getMonth(), today.getDate());
                   const selected = isSameDay(day, value);
                   return (
                     <button

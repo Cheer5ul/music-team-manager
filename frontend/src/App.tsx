@@ -6,6 +6,7 @@ import { LoginPage, RegisterPage } from "./pages";
 import { AdminPage, BlockedScreen, OfflineScreen, PendingScreen, WelcomePage } from "./group-pages";
 import { ProjectLayout, ProjectMembersPage, ProjectSettingsPage, ProjectTasksPage } from "./project-pages";
 import { CalendarPage, MyTasksPage } from "./home-pages";
+import { ReleasePage, ReleasesPage } from "./release-pages";
 import { AccountPage } from "./account-page";
 import { useLiveEvents } from "./live-events";
 import { isUnauthorized, useGroupsQuery, useMeQuery } from "./api/hooks";
@@ -65,6 +66,8 @@ export function App() {
             <Route path="/admin" element={<AdminPage />} />
             <Route path="/p/:groupId" element={<ProjectLayout />}>
               <Route index element={<ProjectTasksPage />} />
+              <Route path="releases" element={<ReleasesPage />} />
+              <Route path="releases/:releaseId" element={<ReleasePage />} />
               <Route path="members" element={<ProjectMembersPage />} />
               <Route path="settings" element={<ProjectSettingsPage />} />
             </Route>

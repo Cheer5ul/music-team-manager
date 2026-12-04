@@ -44,6 +44,11 @@ public class TaskEntityConfiguration : IEntityTypeConfiguration<TaskEntity>
             .HasForeignKey(task => task.GroupId)
             .OnDelete(DeleteBehavior.Cascade);
 
+        builder.HasOne(task => task.Release)
+            .WithMany(release => release.Steps)
+            .HasForeignKey(task => task.ReleaseId)
+            .OnDelete(DeleteBehavior.Cascade);
+
         // Every task query filters by group; most also sort or filter by due date.
         builder.HasIndex(task => new { task.GroupId, task.DueDate });
     }

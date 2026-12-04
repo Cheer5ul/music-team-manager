@@ -17,7 +17,10 @@ public record TaskResponse(
     // Set only where tasks of several groups are mixed (my tasks, calendar).
     Guid? GroupId = null,
     string? GroupName = null,
-    int? DurationMinutes = null
+    int? DurationMinutes = null,
+    // Set when the task is a step of a release: the UI links to the release screen.
+    Guid? ReleaseId = null,
+    string? ReleaseTitle = null
     )
 {
     public static TaskResponse From(TaskWithAssignees item, Guid? groupId = null, string? groupName = null)
@@ -28,6 +31,6 @@ public record TaskResponse(
             t.CreatedBy, t.RecreatedFromTaskId,
             item.Assignees.Select(a => new UserResponseWithId(a.UserId, a.UserName ?? string.Empty)).ToList(),
             t.SubTasks.Select(st => new SubtaskResponse(st.Id, st.Title, st.Status, isOverdue && st.Status != CoreStatus.Done, t.Id)).ToList(),
-            groupId, groupName, t.DurationMinutes);
+            groupId, groupName, t.DurationMinutes, item.ReleaseId, item.ReleaseTitle);
     }
 }

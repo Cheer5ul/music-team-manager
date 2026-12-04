@@ -82,6 +82,7 @@ builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<ITaskService, TaskService>();
 builder.Services.AddScoped<ISubtaskService, SubtaskService>();
 builder.Services.AddScoped<IGroupService, GroupService>();
+builder.Services.AddScoped<IReleaseService, ReleaseService>();
 
 // Handlers
 builder.Services.AddScoped<IFailureHandler, FailureHandler>();

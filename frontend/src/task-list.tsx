@@ -2,7 +2,7 @@ import { type ReactNode, useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { AnimatePresence, motion } from "framer-motion";
-import { Check, Clock3, ListTree, Lock, RotateCcw } from "lucide-react";
+import { CalendarClock, Check, Clock3, Disc3, ListTree, Lock, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { AvatarGroup, Card } from "./components";
 import { useQueryClient } from "@tanstack/react-query";
@@ -13,6 +13,7 @@ import { cn, colorFor, dueLabel } from "./lib";
 import type { Task, TaskStatus } from "./types";
 import { RecreateTaskModal } from "./task-modals";
 import { TaskDetailsModal } from "./task-details";
+import { MoveStepModal } from "./release-pages";
 
 export const statusKey: Record<TaskStatus, string> = {
   ToDo: "status.todo",
@@ -145,6 +146,15 @@ function TaskRowInner({ task, showProject, onOpen, onRecreate }: RowProps) {
                 {task.groupName}
               </Link>
             )}
+            {task.releaseId && (
+              <Link
+                to={`/p/${groupId}/releases/${task.releaseId}`}
+                onClick={(e) => e.stopPropagation()}
+                className="inline-flex items-center gap-1 rounded-full bg-stone-100 px-2 py-0.5 font-medium text-stone-600 hover:bg-stone-200 dark:bg-neutral-800 dark:text-neutral-300"
+              >
+                <Disc3 size={12} /> {task.releaseTitle}
+              </Link>
+            )}
           </div>
         </div>
 
@@ -158,7 +168,16 @@ function TaskRowInner({ task, showProject, onOpen, onRecreate }: RowProps) {
               }}
               className="hidden items-center gap-1 rounded-lg border border-stone-200 px-2.5 py-1 text-xs font-medium text-stone-700 transition hover:bg-stone-100 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800 sm:inline-flex"
             >
-              <RotateCcw size={12} /> {t("status.recreate")}
+              {/* A release step is moved, not copied: the copy would fall out of the release. */}
+              {task.releaseId ? (
+                <>
+                  <CalendarClock size={12} /> {t("release.moveDue")}
+                </>
+              ) : (
+                <>
+                  <RotateCcw size={12} /> {t("status.recreate")}
+                </>
+              )}
             </button>
           ) : (
             next && (
@@ -221,14 +240,15 @@ export function TaskSection({
   );
 }
 
-/** Details and recreate dialogs, each opened in the task's own project. */
+/** Details and recreate (or, for a release step, move) dialogs, each opened in the task's own project. */
 export function useTaskDialogs() {
   const [detail, setDetail] = useState<Task | null>(null);
   const [recreate, setRecreate] = useState<Task | null>(null);
   const dialogs = (
     <>
       <GroupProvider value={recreate?.groupId ?? null}>
-        <RecreateTaskModal task={recreate} onClose={() => setRecreate(null)} />
+        <RecreateTaskModal task={recreate?.releaseId ? null : recreate} onClose={() => setRecreate(null)} />
+        <MoveStepModal task={recreate?.releaseId ? recreate : null} onClose={() => setRecreate(null)} />
       </GroupProvider>
       <GroupProvider value={detail?.groupId ?? null}>
         <TaskDetailsModal taskId={detail?.id ?? null} onClose={() => setDetail(null)} />

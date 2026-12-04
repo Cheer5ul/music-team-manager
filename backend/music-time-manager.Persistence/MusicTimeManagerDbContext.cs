@@ -21,6 +21,7 @@ public class MusicTimeManagerDbContext : DbContext
     public DbSet<UserAvatarEntity> UserAvatars { get; set; }
     public DbSet<GroupMemberEntity> GroupMembers { get; set; }
     public DbSet<InviteCodeEntity> InviteCodes { get; set; }
+    public DbSet<ReleaseEntity> Releases { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -39,6 +40,13 @@ public class MusicTimeManagerDbContext : DbContext
         });
         modelBuilder.ApplyConfiguration(new GroupMemberEntityConfiguration());
         modelBuilder.ApplyConfiguration(new InviteCodeEntityConfiguration());
+        modelBuilder.Entity<ReleaseEntity>(b =>
+        {
+            b.HasKey(r => r.Id);
+            b.Property(r => r.Title).HasMaxLength(music_time_manager.Core.Models.ReleaseRules.MAX_TITLE_LENGTH).IsRequired();
+            b.HasOne(r => r.Group).WithMany().HasForeignKey(r => r.GroupId).OnDelete(DeleteBehavior.Cascade);
+            b.HasIndex(r => new { r.GroupId, r.ReleaseDate });
+        });
 
         base.OnModelCreating(modelBuilder);
     }

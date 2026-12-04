@@ -78,6 +78,32 @@ export interface Task {
   /** Only in cross-project lists (my tasks, calendar). */
   groupId?: string | null;
   groupName?: string | null;
+  /** Set when the task is a step of a release. */
+  releaseId?: string | null;
+  releaseTitle?: string | null;
+}
+
+export interface ReleaseSummary {
+  id: string;
+  title: string;
+  releaseDate: string;
+  stepCount: number;
+  doneCount: number;
+}
+
+export interface ReleaseStep {
+  id: string;
+  title: string;
+  dueDate: string;
+  done: boolean;
+  position: number;
+}
+
+export interface ReleaseDetails {
+  id: string;
+  title: string;
+  releaseDate: string;
+  steps: ReleaseStep[];
 }
 
 export interface UserStats {

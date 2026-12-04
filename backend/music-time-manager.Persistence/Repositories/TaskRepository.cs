@@ -50,6 +50,7 @@ public class TaskRepository : ITaskRepository
 
         // Lists show who works on a task and subtask progress, so load both in the same query.
         var taskEntities = await query
+            .Include(t => t.Release)
             .Include(t => t.SubtaskEntities)
             .Include(t => t.TaskAssignees).ThenInclude(ta => ta.User)
             .AsSplitQuery()
@@ -68,7 +69,8 @@ public class TaskRepository : ITaskRepository
                     te.Description,
                     te.RecreatedFromTaskId,
                     te.DurationMinutes),
-                te.TaskAssignees.Select(ta => TaskAssignee.Reconstitute(ta.TaskId, ta.UserId, ta.User.UserName)).ToList()))
+                te.TaskAssignees.Select(ta => TaskAssignee.Reconstitute(ta.TaskId, ta.UserId, ta.User.UserName)).ToList(),
+                te.ReleaseId, te.Release?.Title))
             .ToList();
 
         return tasks;
@@ -83,6 +85,7 @@ public class TaskRepository : ITaskRepository
 
         var entities = await query
             .Include(t => t.Group)
+            .Include(t => t.Release)
             .Include(t => t.SubtaskEntities)
             .Include(t => t.TaskAssignees).ThenInclude(ta => ta.User)
             .AsSplitQuery()
@@ -94,7 +97,8 @@ public class TaskRepository : ITaskRepository
                 Core.Models.Task.Reconstitute(te.Id, te.Title, te.DueDate, te.CreatedAt, te.Status, te.CreatedBy,
                     te.SubtaskEntities.Select(s => Subtask.Reconstitute(s.Id, s.Title, s.Status, s.TaskId)).ToList(),
                     te.Description, te.RecreatedFromTaskId, te.DurationMinutes),
-                te.TaskAssignees.Select(ta => TaskAssignee.Reconstitute(ta.TaskId, ta.UserId, ta.User.UserName)).ToList()),
+                te.TaskAssignees.Select(ta => TaskAssignee.Reconstitute(ta.TaskId, ta.UserId, ta.User.UserName)).ToList(),
+                te.ReleaseId, te.Release?.Title),
             te.GroupId!.Value,
             te.Group!.Name)).ToList();
     }

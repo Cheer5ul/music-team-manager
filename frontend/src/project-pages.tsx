@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   CircleDashed,
   Copy,
+  Disc3,
   Crown,
   Inbox,
   LogOut,
@@ -80,7 +81,7 @@ export function ProjectLayout() {
   const people = (members.data ?? []).map((m) => ({ id: m.userId, username: m.username, avatarVersion: m.avatarVersion }));
   const tab = ({ isActive }: { isActive: boolean }) =>
     cn(
-      "relative -mb-px inline-flex items-center gap-2 border-b-2 px-1 pb-3 text-sm transition",
+      "relative inline-flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-1 pb-3 text-sm transition",
       isActive
         ? "border-stone-900 font-medium text-stone-950 dark:border-white dark:text-white"
         : "border-transparent text-stone-500 hover:text-stone-900 dark:text-neutral-400 dark:hover:text-neutral-100",
@@ -117,9 +118,12 @@ export function ProjectLayout() {
         </div>
       </div>
 
-      <nav className="mb-7 flex gap-6 border-b border-stone-200 dark:border-neutral-800" aria-label={t("project.sections")}>
+      <nav className="mb-7 flex gap-5 overflow-x-auto border-b border-stone-200 [scrollbar-width:none] dark:border-neutral-800 sm:gap-6" aria-label={t("project.sections")}>
         <NavLink to={`/p/${project.id}`} end className={tab}>
           <CheckCircle2 size={15} /> {t("project.tasks")}
+        </NavLink>
+        <NavLink to={`/p/${project.id}/releases`} className={tab}>
+          <Disc3 size={15} /> {t("project.releases")}
         </NavLink>
         <NavLink to={`/p/${project.id}/members`} className={tab}>
           <Users size={15} /> {t("project.members")}

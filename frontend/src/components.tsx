@@ -74,7 +74,7 @@ export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
 export function Input({
   className,
   ...props
-}: InputHTMLAttributes<HTMLInputElement>) {
+}: ComponentProps<"input">) {
   return (
     <input
       className={cn(

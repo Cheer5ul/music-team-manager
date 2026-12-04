@@ -116,6 +116,36 @@ namespace music_time_manager.Persistence.Migrations
                     b.ToTable("InviteCodes");
                 });
 
+            modelBuilder.Entity("music_time_manager.Persistence.Entities.ReleaseEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("ReleaseDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GroupId", "ReleaseDate");
+
+                    b.ToTable("Releases");
+                });
+
             modelBuilder.Entity("music_time_manager.Persistence.Entities.SubtaskAssigneeEntity", b =>
                 {
                     b.Property<Guid>("SubtaskId")
@@ -200,6 +230,12 @@ namespace music_time_manager.Persistence.Migrations
                     b.Property<Guid?>("RecreatedFromTaskId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("ReleaseId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int?>("ReleasePosition")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -213,6 +249,8 @@ namespace music_time_manager.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("RecreatedFromTaskId");
+
+                    b.HasIndex("ReleaseId");
 
                     b.HasIndex("GroupId", "DueDate");
 
@@ -340,6 +378,17 @@ namespace music_time_manager.Persistence.Migrations
                     b.Navigation("Group");
                 });
 
+            modelBuilder.Entity("music_time_manager.Persistence.Entities.ReleaseEntity", b =>
+                {
+                    b.HasOne("music_time_manager.Persistence.Entities.GroupEntity", "Group")
+                        .WithMany()
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Group");
+                });
+
             modelBuilder.Entity("music_time_manager.Persistence.Entities.SubtaskAssigneeEntity", b =>
                 {
                     b.HasOne("music_time_manager.Persistence.Entities.SubtaskEntity", "Subtask")
@@ -401,9 +450,16 @@ namespace music_time_manager.Persistence.Migrations
                         .HasForeignKey("RecreatedFromTaskId")
                         .OnDelete(DeleteBehavior.SetNull);
 
+                    b.HasOne("music_time_manager.Persistence.Entities.ReleaseEntity", "Release")
+                        .WithMany("Steps")
+                        .HasForeignKey("ReleaseId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
                     b.Navigation("Group");
 
                     b.Navigation("RecreatedFromTask");
+
+                    b.Navigation("Release");
                 });
 
             modelBuilder.Entity("music_time_manager.Persistence.Entities.UserAvatarEntity", b =>
@@ -420,6 +476,11 @@ namespace music_time_manager.Persistence.Migrations
             modelBuilder.Entity("music_time_manager.Persistence.Entities.GroupEntity", b =>
                 {
                     b.Navigation("Members");
+                });
+
+            modelBuilder.Entity("music_time_manager.Persistence.Entities.ReleaseEntity", b =>
+                {
+                    b.Navigation("Steps");
                 });
 
             modelBuilder.Entity("music_time_manager.Persistence.Entities.SubtaskEntity", b =>

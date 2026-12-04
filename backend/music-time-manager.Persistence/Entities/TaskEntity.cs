@@ -15,6 +15,10 @@ public class TaskEntity
     /// <summary>Null only for legacy tasks not yet moved into a group.</summary>
     public Guid? GroupId { get; set; }
     public GroupEntity? Group { get; set; }
+    /// <summary>Set when the task is a step of a release; ReleasePosition orders the steps.</summary>
+    public Guid? ReleaseId { get; set; }
+    public ReleaseEntity? Release { get; set; }
+    public int? ReleasePosition { get; set; }
     public Guid? RecreatedFromTaskId { get; set; }
     public TaskEntity? RecreatedFromTask { get; set; }
     public ICollection<TaskEntity> RecreatedTasks { get; set; } = new List<TaskEntity>();
