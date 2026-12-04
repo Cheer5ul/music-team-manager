@@ -14,11 +14,14 @@ export interface CreateTaskRequest {
   title: string;
   description?: string;
   dueDate: string;
+  durationMinutes?: number;
 }
 export interface UpdateTaskRequest {
   title?: string;
   description?: string;
   dueDate?: string;
+  /** 0 removes the duration. */
+  durationMinutes?: number;
 }
 export interface RecreateTaskRequest {
   dueDate: string;

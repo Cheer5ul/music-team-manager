@@ -15,8 +15,38 @@ export function parseTime(raw: string): string | null {
   return h < 24 && m < 60 ? `${pad(h)}:${pad(m)}` : null;
 }
 
-/** Due date picker: quick presets, a small month view and a time list; replaces the browser widget. */
-export function DueDatePicker({ value, onChange }: { value: Date; onChange: (d: Date) => void }) {
+const DURATIONS = [15, 30, 60, 120, 180];
+
+/** 15 -> "15 мин", 60 -> "1 ч", 75 -> "1 ч 15 мин". */
+export function durationLabel(minutes: number, t: (key: string, o?: Record<string, unknown>) => string) {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  if (!h) return t("date.durMin", { count: m });
+  return m ? t("date.durHM", { h, m }) : t("date.durH", { count: h });
+}
+
+/** "18:00" or "18:00–19:30" for a start and an optional length; with a locale, in that locale's clock (12 h in en). */
+export function timeRange(start: Date, minutes?: number | null, locale?: string) {
+  const hm = (d: Date) =>
+    locale ? new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit" }).format(d) : `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return minutes ? `${hm(start)}–${hm(new Date(start.getTime() + minutes * 60_000))}` : hm(start);
+}
+
+/**
+ * Due date picker: quick presets, a small month view and hour | minute wheels; replaces the browser widget.
+ * With onDurationChange it also offers a length, so the task fills a block in the day view.
+ */
+export function DueDatePicker({
+  value,
+  onChange,
+  duration,
+  onDurationChange,
+}: {
+  value: Date;
+  onChange: (d: Date) => void;
+  duration?: number | null;
+  onDurationChange?: (minutes: number | null) => void;
+}) {
   const { t, i18n } = useTranslation();
   // Only one panel at a time keeps the dialog short.
   const [panel, setPanel] = useState<"date" | "time" | null>(null);
@@ -94,9 +124,29 @@ export function DueDatePicker({ value, onChange }: { value: Date; onChange: (d: 
           )}
         >
           <Clock3 size={16} className="text-stone-400" />
-          {time}
+          {timeRange(value, duration)}
         </button>
       </div>
+      {onDurationChange && (
+        <div className="mt-2 flex flex-wrap items-center gap-1.5" role="group" aria-label={t("date.duration")}>
+          {[null, ...DURATIONS, ...(duration && !DURATIONS.includes(duration) ? [duration] : [])].map((d) => (
+            <button
+              key={d ?? "none"}
+              type="button"
+              onClick={() => onDurationChange(d)}
+              aria-pressed={(duration ?? null) === d}
+              className={cn(
+                "rounded-full border px-2.5 py-0.5 text-xs transition",
+                (duration ?? null) === d
+                  ? "border-stone-900 bg-stone-900 text-white dark:border-white dark:bg-white dark:text-stone-900"
+                  : "border-stone-200 text-stone-500 hover:border-stone-300 dark:border-neutral-700 dark:text-neutral-400",
+              )}
+            >
+              {d === null ? t("date.noDuration") : durationLabel(d, t)}
+            </button>
+          ))}
+        </div>
+      )}
       <AnimatePresence initial={false}>
         {panel === "time" && (
           <motion.div key="time" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">

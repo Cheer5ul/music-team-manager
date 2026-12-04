@@ -24,7 +24,8 @@ import {
 } from "./api/hooks";
 import { useConfirm } from "./confirm";
 import { cn, colorFor, dueLabel } from "./lib";
-import { DueDatePicker } from "./date-picker";
+import { DueDatePicker, timeRange } from "./date-picker";
+import type { UpdateTaskRequest } from "./api/tasks";
 import { StatusPill } from "./task-list";
 import type { Subtask, Task, TaskStatus, User } from "./types";
 /** Section labels and secondary actions stay quiet so the one main button stands out. */
@@ -333,9 +334,11 @@ function EditTaskForm({
   const [title, setTitle] = useState(task.title ?? "");
   const [description, setDescription] = useState(task.description ?? "");
   const [dueDate, setDueDate] = useState(() => new Date(task.dueDate));
+  const [duration, setDuration] = useState<number | null>(task.durationMinutes ?? null);
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const body: { title?: string; description?: string; dueDate?: string } = {};
+    const body: UpdateTaskRequest = {};
+    if (duration !== (task.durationMinutes ?? null)) body.durationMinutes = duration ?? 0;
     if (title !== (task.title ?? "")) body.title = title;
     if (description !== (task.description ?? ""))
       body.description = description;
@@ -364,7 +367,7 @@ function EditTaskForm({
       </label>
       <div className="text-sm font-medium">
         <p className="mb-1.5">{t("common.dueDate")}</p>
-        <DueDatePicker value={dueDate} onChange={setDueDate} />
+        <DueDatePicker value={dueDate} onChange={setDueDate} duration={duration} onDurationChange={setDuration} />
       </div>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <Button
@@ -541,6 +544,7 @@ export function TaskDetailsModal({
                           <StatusPill task={task} />
                           <span className={cn(chipClass, task.isOverdue && "bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300")}>
                             <Clock3 size={13} /> {dueLabel(task.dueDate)}
+                            {task.durationMinutes ? ` – ${timeRange(new Date(new Date(task.dueDate).getTime() + task.durationMinutes * 60_000), null, i18n.language)}` : ""}
                           </span>
                           {isPersonal ? (
                             <span className={chipClass}>

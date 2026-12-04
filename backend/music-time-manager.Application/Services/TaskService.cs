@@ -66,7 +66,7 @@ public class TaskService : ITaskService
     }
 
     public async Task<Result> CreateTask(Guid groupId, string title, DateTime dueDate,
-        Guid createdBy, string? description, CancellationToken ct = default)
+        Guid createdBy, string? description, int? durationMinutes = null, CancellationToken ct = default)
     {
         var doesUserExist = await _userRepository.GetById(createdBy, ct);
         if(doesUserExist is null) return Result.Failures([UserErrors.DoesNotExist(createdBy)]);
@@ -77,7 +77,8 @@ public class TaskService : ITaskService
             createdBy,
             new List<Subtask>(),
             description,
-            null);
+            null,
+            durationMinutes);
 
         if(task.IsFailure) return Result.Failures(task.Errors);
 
@@ -163,6 +164,19 @@ public class TaskService : ITaskService
         return Result.Success;
     }
 
+    public async Task<Result> UpdateTaskDuration(
+        Guid groupId, Guid id, int? durationMinutes, CancellationToken ct = default)
+    {
+        var doesTaskExist = await _taskRepository.DoesTaskExist(groupId, id, ct);
+        if(!doesTaskExist) return Result.Failures([TaskErrors.DoesNotExist(id)]);
+
+        var result = Task.UpdateDuration(durationMinutes);
+        if(result.IsFailure) return Result.Failures(result.Errors);
+
+        await _taskRepository.UpdateTaskDuration(id, durationMinutes, ct);
+        return Result.Success;
+    }
+
     public async Task<Result> RecreateTask(Guid groupId, Guid taskId,
         DateTime newDueDate,
         string? newTitle,
@@ -181,7 +195,8 @@ public class TaskService : ITaskService
             createdBy: originalTask.CreatedBy,
             subtasks: new List<Subtask>(),
             description: newDescription ?? originalTask.Description,
-            recreatedFromTaskId: taskId);
+            recreatedFromTaskId: taskId,
+            durationMinutes: originalTask.DurationMinutes);
 
         if(newTask.IsFailure) return Result.Failures(newTask.Errors);
 

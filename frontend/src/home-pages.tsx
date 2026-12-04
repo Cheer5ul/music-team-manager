@@ -1,4 +1,9 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { updateTask, type UpdateTaskRequest } from "./api/tasks";
+import { getApiErrorMessage } from "./api/client";
+import { durationLabel, timeRange } from "./date-picker";
 import { useTranslation } from "react-i18next";
 import { AnimatePresence, motion } from "framer-motion";
 import { AlertCircle, CalendarRange, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, CalendarClock, Clock4, List, FolderKanban, Hourglass, Inbox, Lock, Plus, Users } from "lucide-react";
@@ -227,10 +232,15 @@ const isWeekend = (d: Date) => d.getDay() === 0 || d.getDay() === 6;
 const VIEW_KEY = "calendar_day_view";
 const HOUR_PX = 44;
 
-/** Overlapping tasks share the width, like a day view in a calendar app. Blocks are drawn one hour long. */
+const SNAP = 15;
+const MIN_BLOCK = 15;
+/** Minutes a block covers: its duration, or one hour for a plain deadline; never past midnight. */
+const blockLength = (top: number, task: Task) => Math.min(task.durationMinutes ?? 60, 24 * 60 - top);
+
+/** Overlapping tasks share the width, like a day view in a calendar app. */
 function layoutDay(tasks: Task[]) {
   const start = (t: Task) => { const d = new Date(t.dueDate); return d.getHours() * 60 + d.getMinutes(); };
-  const placed: { task: Task; top: number; lane: number; lanes: number }[] = [];
+  const placed: { task: Task; top: number; length: number; lane: number; lanes: number }[] = [];
   let cluster: typeof placed = [];
   let clusterEnd = -1;
   let laneEnds: number[] = [];
@@ -244,9 +254,10 @@ function layoutDay(tasks: Task[]) {
     }
     let lane = laneEnds.findIndex((end) => end <= s);
     if (lane === -1) lane = laneEnds.push(0) - 1;
-    laneEnds[lane] = s + 60;
-    clusterEnd = Math.max(clusterEnd, s + 60);
-    const item = { task, top: s, lane, lanes: 1 };
+    const length = blockLength(s, task);
+    laneEnds[lane] = s + length;
+    clusterEnd = Math.max(clusterEnd, s + length);
+    const item = { task, top: s, length, lane, lanes: 1 };
     cluster.push(item);
     placed.push(item);
   }
@@ -271,6 +282,7 @@ function DayTimeline({ day, tasks, onOpen }: { day: Date; tasks: Task[]; onOpen:
     if (scroller.current) scroller.current.scrollTop = Math.max(0, ((anchor - 60) / 60) * HOUR_PX);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [day.toDateString()]);
+  const drag = useTimelineDrag(day, scroller);
   const createAt = (hour: number) => {
     const due = new Date(day);
     due.setHours(hour, 0, 0, 0);
@@ -293,28 +305,46 @@ function DayTimeline({ day, tasks, onOpen }: { day: Date; tasks: Task[]; onOpen:
             <Plus size={13} className="mt-1 text-stone-300 opacity-0 transition group-hover:opacity-100" />
           </button>
         ))}
-        {placed.map(({ task, top, lane, lanes }) => {
+        {placed.map(({ task, top: top0, length: length0, lane, lanes }) => {
           const hue = hueFor(task.groupId ?? "");
           const done = task.status === "Done";
+          const live = drag.preview?.id === task.id ? drag.preview : null;
+          const top = live?.top ?? top0;
+          const length = live?.length ?? length0;
+          const start = new Date(day);
+          start.setHours(0, top, 0, 0);
+          const short = (length / 60) * HOUR_PX < 34;
           return (
             <button
               key={task.id}
-              onClick={() => onOpen(task)}
+              onClick={() => !drag.consumeClick() && onOpen(task)}
+              onPointerDown={(e) => drag.start(e, task, "move", top0, length0)}
               className={cn(
-                "absolute overflow-hidden rounded-md border-l-[3px] px-2 py-1 text-left text-xs leading-tight shadow-sm transition hover:brightness-95 dark:hover:brightness-110",
+                "absolute touch-pan-y select-none overflow-hidden rounded-md border-l-[3px] px-2 text-left text-xs leading-tight shadow-sm transition-[filter] hover:brightness-95 dark:hover:brightness-110",
+                short ? "flex items-center gap-1.5 py-0" : "py-1",
                 done && "opacity-50",
+                live && "z-20 cursor-grabbing shadow-lg ring-2 ring-stone-900/20 dark:ring-white/30",
+                !live && task.groupId && "cursor-grab",
               )}
               style={{
                 top: (top / 60) * HOUR_PX + 1,
-                height: HOUR_PX - 2,
+                height: Math.max(16, (length / 60) * HOUR_PX - 2),
                 left: `calc(2.75rem + (100% - 2.75rem - 4px) * ${lane / lanes})`,
                 width: `calc((100% - 2.75rem - 4px) / ${lanes} - 2px)`,
-                background: `hsl(${hue} 55% 52% / 0.16)`,
+                background: `hsl(${hue} 55% 52% / ${live ? 0.28 : 0.16})`,
                 borderColor: `hsl(${hue} 45% 48%)`,
               }}
             >
               <span className={cn("block truncate font-semibold text-stone-800 dark:text-neutral-100", done && "line-through")}>{task.title ?? t("task.noTitle")}</span>
-              <span className={cn("block truncate", task.isOverdue ? "text-red-600 dark:text-red-400" : "text-stone-500 dark:text-neutral-400")}>{fmtTime(new Date(task.dueDate))}</span>
+              <span className={cn("block shrink-0 truncate tabular-nums", task.isOverdue && !live ? "text-red-600 dark:text-red-400" : "text-stone-500 dark:text-neutral-400")}>
+                {live || task.durationMinutes ? timeRange(start, length, i18n.language) : fmtTime(start)}
+              </span>
+              {/* Bottom edge: drag to change the length. */}
+              <span
+                aria-hidden
+                onPointerDown={(e) => drag.start(e, task, "resize", top0, length0)}
+                className="absolute inset-x-0 bottom-0 h-2 cursor-ns-resize"
+              />
             </button>
           );
         })}
@@ -327,6 +357,158 @@ function DayTimeline({ day, tasks, onOpen }: { day: Date; tasks: Task[]; onOpen:
       </div>
     </div>
   );
+}
+
+type DragMode = "move" | "resize";
+
+/**
+ * Drag a block in the day view: the body moves the start, the bottom edge changes the length; 15-minute steps.
+ * Mouse drags after 4 px; touch waits for a 300 ms hold so a swipe still scrolls. Saved on release, undo in the toast.
+ */
+function useTimelineDrag(day: Date, scroller: React.RefObject<HTMLDivElement | null>) {
+  const { t, i18n } = useTranslation();
+  const queryClient = useQueryClient();
+  const [preview, setPreview] = useState<{ id: string; top: number; length: number } | null>(null);
+  const state = useRef<{
+    task: Task; mode: DragMode; pointerId: number; y0: number; top0: number; length0: number;
+    ready: boolean; active: boolean; timer?: number; top: number; length: number;
+  } | null>(null);
+  const clickBlocked = useRef(false);
+
+  // While a touch drag is on, stop the page from scrolling under the finger.
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    const block = (e: TouchEvent) => { if (state.current?.ready) e.preventDefault(); };
+    el.addEventListener("touchmove", block, { passive: false });
+    return () => el.removeEventListener("touchmove", block);
+  }, [scroller]);
+
+  const reset = () => {
+    window.clearTimeout(state.current?.timer);
+    state.current = null;
+    window.removeEventListener("pointermove", onMove);
+    window.removeEventListener("pointerup", onUp);
+    window.removeEventListener("pointercancel", onCancel);
+  };
+  const refresh = (groupId: string) =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["me", "tasks"] }),
+      queryClient.invalidateQueries({ queryKey: ["groups", groupId, "tasks"] }),
+    ]);
+  const at = (minutes: number) => {
+    const d = new Date(day);
+    d.setHours(0, minutes, 0, 0);
+    return d;
+  };
+
+  function onMove(e: PointerEvent) {
+    const s = state.current;
+    if (!s || e.pointerId !== s.pointerId) return;
+    const dy = e.clientY - s.y0;
+    if (!s.ready) {
+      if (Math.abs(dy) > 8) reset(); // a swipe: let it scroll
+      return;
+    }
+    if (!s.active && Math.abs(dy) < 4) return;
+    s.active = true;
+    const minutes = (dy / HOUR_PX) * 60;
+    if (s.mode === "move") {
+      s.top = Math.min(24 * 60 - SNAP, Math.max(0, Math.round((s.top0 + minutes) / SNAP) * SNAP));
+      s.length = Math.min(s.length0, 24 * 60 - s.top);
+    } else {
+      const end = Math.min(24 * 60, Math.round((s.top0 + s.length0 + minutes) / SNAP) * SNAP);
+      s.length = Math.max(MIN_BLOCK, end - s.top0);
+    }
+    setPreview({ id: s.task.id, top: s.top, length: s.length });
+  }
+
+  function onUp(e: PointerEvent) {
+    const s = state.current;
+    if (!s || e.pointerId !== s.pointerId) return;
+    reset();
+    if (!s.active) return setPreview(null);
+    clickBlocked.current = true;
+    void save(s);
+  }
+  function onCancel() {
+    reset();
+    setPreview(null);
+  }
+
+  async function save(s: NonNullable<typeof state.current>) {
+    const { task } = s;
+    const groupId = task.groupId!;
+    const oldStart = new Date(task.dueDate);
+    const oldDuration = task.durationMinutes ?? null;
+    const body: UpdateTaskRequest = {};
+    if (s.mode === "move") {
+      if (s.top === s.top0) return setPreview(null);
+      const start = at(s.top);
+      // The server refuses a start in the past.
+      if (start < new Date()) {
+        setPreview(null);
+        return toast.error(t("calendar.pastMove"));
+      }
+      body.dueDate = start.toISOString();
+    } else {
+      if (s.length === s.length0 && oldDuration !== null) return setPreview(null);
+      body.durationMinutes = s.length;
+    }
+    try {
+      await updateTask(groupId, task.id, body);
+      await refresh(groupId);
+      const undo = async () => {
+        try {
+          await updateTask(groupId, task.id, s.mode === "move" ? { dueDate: oldStart.toISOString() } : { durationMinutes: oldDuration ?? 0 });
+          await refresh(groupId);
+        } catch (error) {
+          toast.error(getApiErrorMessage(error));
+        }
+      };
+      // Moving back into the past would be refused, so no undo then.
+      const canUndo = s.mode === "resize" || oldStart > new Date();
+      toast.success(
+        s.mode === "move" ? t("calendar.moved", { time: timeRange(at(s.top), null, i18n.language) }) : t("calendar.resized", { length: durationLabel(s.length, t) }),
+        canUndo ? { action: { label: t("task.undo"), onClick: () => void undo() }, duration: 8000 } : undefined,
+      );
+    } catch (error) {
+      toast.error(getApiErrorMessage(error));
+    } finally {
+      setPreview(null);
+    }
+  }
+
+  const start = (e: React.PointerEvent, task: Task, mode: DragMode, top0: number, length0: number) => {
+    if (e.button !== 0 || !task.groupId || state.current) return;
+    e.stopPropagation();
+    const touch = e.pointerType === "touch";
+    state.current = {
+      task, mode, pointerId: e.pointerId, y0: e.clientY, top0, length0,
+      ready: !touch, active: false, top: top0, length: length0,
+    };
+    if (touch)
+      state.current.timer = window.setTimeout(() => {
+        if (!state.current) return;
+        state.current.ready = true;
+        navigator.vibrate?.(10);
+        setPreview({ id: task.id, top: top0, length: length0 });
+      }, 300);
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onCancel);
+  };
+
+  return {
+    preview,
+    start,
+    /** True once after a drag, so the release does not also open the task. */
+    consumeClick: () => {
+      const blocked = clickBlocked.current;
+      clickBlocked.current = false;
+      return blocked;
+    },
+  };
 }
 
 export function CalendarPage() {

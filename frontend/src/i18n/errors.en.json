@@ -2,6 +2,7 @@
   "Task.InvalidTitle": "Please enter a valid task title.",
   "Task.InvalidDescription": "Please enter a valid task description.",
   "Task.InvalidDueDate": "Please choose a valid due date.",
+  "Task.InvalidDuration": "Duration must be between 5 minutes and 24 hours.",
   "Task.DoesNotExist": "Task not found.",
   "Task.MustHaveAtLeastOneAssignee": "A task must have at least one assignee.",
   "Subtask.InvalidTitle": "Please enter a valid subtask title.",

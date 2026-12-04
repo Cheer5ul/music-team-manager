@@ -101,6 +101,7 @@ function CreateTaskForm({ personal, initialDue, assignMe, projectName, onDone }:
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [dueDate, setDueDate] = useState<Date>(initialDue);
+  const [duration, setDuration] = useState<number | null>(null);
   // Outside a project page the author is the natural assignee, so the task lands in "my tasks".
   const [assigneeIds, setAssigneeIds] = useState<string[]>(assignMe && me.data ? [me.data.id] : []);
   const confirm = useConfirm();
@@ -123,6 +124,7 @@ function CreateTaskForm({ personal, initialDue, assignMe, projectName, onDone }:
           title: title.trim(),
           description: description.trim() || undefined,
           dueDate: dueDate.toISOString(),
+          durationMinutes: duration ?? undefined,
         },
         assigneeIds: personal && me.data ? [me.data.id] : assigneeIds,
       });
@@ -154,7 +156,7 @@ function CreateTaskForm({ personal, initialDue, assignMe, projectName, onDone }:
       />
       <div>
         <p className="mb-1.5 text-sm font-medium">{t("common.dueDate")}</p>
-        <DueDatePicker value={dueDate} onChange={setDueDate} />
+        <DueDatePicker value={dueDate} onChange={setDueDate} duration={duration} onDurationChange={setDuration} />
       </div>
       {!personal && (
         <AssigneePicker

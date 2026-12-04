@@ -165,7 +165,7 @@
     "newDueDate": "New due date",
     "noTitle": "Untitled",
     "hasSubtasks": "Has subtasks",
-    "subtasksProgress": "{{completed}}/{{total}} subtasks",
+    "subtasksProgress": "{{done}} of {{total}}",
     "noSubtasks": "No subtasks yet.",
     "subtasks": "Subtasks",
     "newSubtask": "New subtask",
@@ -190,7 +190,6 @@
     "author": "Author",
     "editing": "Editing",
     "addDescription": "Add description",
-    "subtasksProgress": "{{done}} of {{total}}",
     "noAssigneeText": "Create the task without an assignee?",
     "noAssigneeCreate": "Create without assignee",
     "noAssigneePick": "Choose assignee",
@@ -391,7 +390,10 @@
     "view": "View",
     "view_list": "List",
     "view_day": "By hour",
-    "addAt": "New task at {{time}}"
+    "addAt": "New task at {{time}}",
+    "pastMove": "A task can't be moved into the past",
+    "moved": "Moved to {{time}}",
+    "resized": "Duration: {{length}}"
   },
   "date": {
     "today": "Today",
@@ -403,7 +405,12 @@
     "setTime": "Set",
     "typeHint": "e.g. 1930",
     "hours": "Hours",
-    "minutes": "Minutes"
+    "minutes": "Minutes",
+    "duration": "Duration",
+    "noDuration": "No duration",
+    "durMin": "{{count}} min",
+    "durH": "{{count}} h",
+    "durHM": "{{h}} h {{m}} min"
   },
   "tour": {
     "step": "Step {{n}} of {{total}}",

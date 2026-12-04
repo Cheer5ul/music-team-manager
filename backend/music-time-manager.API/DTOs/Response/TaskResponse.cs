@@ -16,7 +16,8 @@ public record TaskResponse(
     IReadOnlyList<SubtaskResponse> Subtasks,
     // Set only where tasks of several groups are mixed (my tasks, calendar).
     Guid? GroupId = null,
-    string? GroupName = null
+    string? GroupName = null,
+    int? DurationMinutes = null
     )
 {
     public static TaskResponse From(TaskWithAssignees item, Guid? groupId = null, string? groupName = null)
@@ -27,6 +28,6 @@ public record TaskResponse(
             t.CreatedBy, t.RecreatedFromTaskId,
             item.Assignees.Select(a => new UserResponseWithId(a.UserId, a.UserName ?? string.Empty)).ToList(),
             t.SubTasks.Select(st => new SubtaskResponse(st.Id, st.Title, st.Status, isOverdue && st.Status != CoreStatus.Done, t.Id)).ToList(),
-            groupId, groupName);
+            groupId, groupName, t.DurationMinutes);
     }
 }

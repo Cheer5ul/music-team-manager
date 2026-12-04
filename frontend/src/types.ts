@@ -64,7 +64,10 @@ export interface Task {
   id: string;
   title: string | null;
   description: string | null;
+  /** Start of the task. */
   dueDate: string;
+  /** Length from dueDate; null is a plain deadline (drawn one hour long). */
+  durationMinutes?: number | null;
   createdAt: string;
   status: TaskStatus;
   isOverdue: boolean;

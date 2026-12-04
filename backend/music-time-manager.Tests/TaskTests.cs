@@ -87,4 +87,35 @@ public class TaskTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.OK, delete.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"{g}/tasks/{task.Id}")).StatusCode);
     }
+
+    private record Timed(Guid Id, DateTime DueDate, int? DurationMinutes);
+
+    [Fact]
+    public async Task Duration_is_saved_moved_changed_and_cleared()
+    {
+        var client = await factory.CreateApprovedClient();
+        var g = $"/groups/{await client.CreateGroup()}";
+
+        var bad = await client.PostAsJsonAsync($"{g}/tasks",
+            new { title = "Too long", dueDate = DateTime.UtcNow.AddDays(1), durationMinutes = 2000 });
+        Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
+
+        var create = await client.PostAsJsonAsync($"{g}/tasks",
+            new { title = "Session", dueDate = DateTime.UtcNow.AddDays(1), durationMinutes = 90 });
+        Assert.Equal(HttpStatusCode.OK, create.StatusCode);
+        var task = (await client.GetFromJsonAsync<List<Timed>>($"{g}/tasks"))!.Single();
+        Assert.Equal(90, task.DurationMinutes);
+
+        // Drag in the day view: new start and new length in one request.
+        var newStart = DateTime.UtcNow.AddDays(2);
+        var move = await client.PatchAsJsonAsync($"{g}/tasks/{task.Id}/", new { dueDate = newStart, durationMinutes = 45 });
+        Assert.Equal(HttpStatusCode.OK, move.StatusCode);
+        var moved = await client.GetFromJsonAsync<Timed>($"{g}/tasks/{task.Id}");
+        Assert.Equal(45, moved!.DurationMinutes);
+        Assert.True(Math.Abs((moved.DueDate.ToUniversalTime() - newStart).TotalSeconds) < 1);
+
+        var clear = await client.PatchAsJsonAsync($"{g}/tasks/{task.Id}/", new { durationMinutes = 0 });
+        Assert.Equal(HttpStatusCode.OK, clear.StatusCode);
+        Assert.Null((await client.GetFromJsonAsync<Timed>($"{g}/tasks/{task.Id}"))!.DurationMinutes);
+    }
 }

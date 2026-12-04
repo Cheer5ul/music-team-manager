@@ -66,7 +66,8 @@ public class TaskRepository : ITaskRepository
                     te.CreatedBy,
                     te.SubtaskEntities.Select(s => Subtask.Reconstitute(s.Id, s.Title, s.Status, s.TaskId)).ToList(),
                     te.Description,
-                    te.RecreatedFromTaskId),
+                    te.RecreatedFromTaskId,
+                    te.DurationMinutes),
                 te.TaskAssignees.Select(ta => TaskAssignee.Reconstitute(ta.TaskId, ta.UserId, ta.User.UserName)).ToList()))
             .ToList();
 
@@ -92,7 +93,7 @@ public class TaskRepository : ITaskRepository
             new TaskWithAssignees(
                 Core.Models.Task.Reconstitute(te.Id, te.Title, te.DueDate, te.CreatedAt, te.Status, te.CreatedBy,
                     te.SubtaskEntities.Select(s => Subtask.Reconstitute(s.Id, s.Title, s.Status, s.TaskId)).ToList(),
-                    te.Description, te.RecreatedFromTaskId),
+                    te.Description, te.RecreatedFromTaskId, te.DurationMinutes),
                 te.TaskAssignees.Select(ta => TaskAssignee.Reconstitute(ta.TaskId, ta.UserId, ta.User.UserName)).ToList()),
             te.GroupId!.Value,
             te.Group!.Name)).ToList();
@@ -140,7 +141,8 @@ public class TaskRepository : ITaskRepository
             taskEntity.CreatedBy,
             subtasks,
             taskEntity.Description,
-            taskEntity.RecreatedFromTaskId);
+            taskEntity.RecreatedFromTaskId,
+            taskEntity.DurationMinutes);
 
         return (task, taskAssignees);
     }
@@ -194,6 +196,7 @@ public class TaskRepository : ITaskRepository
             Title = task.Title,
             Description = task.Description,
             DueDate = task.DueDate,
+            DurationMinutes = task.DurationMinutes,
             CreatedAt = task.CreatedAt,
             CreatedBy = task.CreatedBy,
             GroupId = groupId,
@@ -293,6 +296,14 @@ public class TaskRepository : ITaskRepository
                 ct);
     }
 
+    public async Task UpdateTaskDuration(Guid taskId, int? durationMinutes, CancellationToken ct = default)
+    {
+        await _dbContext.Tasks.Where(t => t.Id == taskId)
+            .ExecuteUpdateAsync(
+                s => s.SetProperty(t => t.DurationMinutes, durationMinutes),
+                ct);
+    }
+
     public async Task UpdateSubtaskTitle(Guid subtaskId, string title, CancellationToken ct = default)
     {
         await _dbContext.Subtasks.Where(st => st.Id == subtaskId)
@@ -325,6 +336,7 @@ public class TaskRepository : ITaskRepository
                 Title = task.Title,
                 Description = task.Description,
                 DueDate = task.DueDate,
+                DurationMinutes = task.DurationMinutes,
                 CreatedAt = task.CreatedAt,
                 Status = task.Status,
                 CreatedBy = task.CreatedBy,

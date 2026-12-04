@@ -82,7 +82,8 @@ public class TaskController : ControllerBase
             result.Value.task.CreatedBy,
             result.Value.task.RecreatedFromTaskId,
             assigneesResponse,
-            subtasksResponse);
+            subtasksResponse,
+            DurationMinutes: result.Value.task.DurationMinutes);
         
         return Ok(response);
     }
@@ -101,7 +102,8 @@ public class TaskController : ControllerBase
             groupId, request.Title,
             request.DueDate,
             createdBy.Value,
-            request.Description, 
+            request.Description,
+            request.DurationMinutes,
             ct);
         
         if(result.IsFailure) return _failureHandler.HandleFailure(result, HttpContext);
@@ -153,6 +155,12 @@ public class TaskController : ControllerBase
         if (request.DueDate is not null)
         {
             var result = await _taskService.UpdateTaskDueDate(groupId, id, request.DueDate, ct);
+            if(result.IsFailure) return _failureHandler.HandleFailure(result, HttpContext);
+        }
+        if (request.DurationMinutes is not null)
+        {
+            var minutes = request.DurationMinutes == 0 ? null : request.DurationMinutes;
+            var result = await _taskService.UpdateTaskDuration(groupId, id, minutes, ct);
             if(result.IsFailure) return _failureHandler.HandleFailure(result, HttpContext);
         }
         return Ok();

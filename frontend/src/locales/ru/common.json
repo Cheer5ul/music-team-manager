@@ -169,7 +169,7 @@
     "newDueDate": "Новый срок",
     "noTitle": "Без названия",
     "hasSubtasks": "Есть подзадачи",
-    "subtasksProgress": "{{completed}}/{{total}} подзадач",
+    "subtasksProgress": "{{done}} из {{total}}",
     "noSubtasks": "Подзадач пока нет.",
     "subtasks": "Подзадачи",
     "newSubtask": "Новая подзадача",
@@ -194,7 +194,6 @@
     "author": "Автор",
     "editing": "Редактирование",
     "addDescription": "Добавить описание",
-    "subtasksProgress": "{{done}} из {{total}}",
     "noAssigneeText": "Создать задачу без исполнителя?",
     "noAssigneeCreate": "Создать без исполнителя",
     "noAssigneePick": "Выбрать исполнителя",
@@ -407,7 +406,10 @@
     "view": "Вид",
     "view_list": "Списком",
     "view_day": "По часам",
-    "addAt": "Новая задача на {{time}}"
+    "addAt": "Новая задача на {{time}}",
+    "pastMove": "Нельзя перенести задачу в прошлое",
+    "moved": "Перенесено на {{time}}",
+    "resized": "Длительность: {{length}}"
   },
   "date": {
     "today": "Сегодня",
@@ -419,7 +421,12 @@
     "setTime": "Готово",
     "typeHint": "напр. 1930",
     "hours": "Часы",
-    "minutes": "Минуты"
+    "minutes": "Минуты",
+    "duration": "Длительность",
+    "noDuration": "Без длительности",
+    "durMin": "{{count}} мин",
+    "durH": "{{count}} ч",
+    "durHM": "{{h}} ч {{m}} мин"
   },
   "tour": {
     "step": "Шаг {{n}} из {{total}}",
