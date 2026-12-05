@@ -44,5 +44,16 @@
   "Release.TooManySteps": "A release can have at most 30 steps.",
   "Release.InvalidOrder": "The step order is out of date — refresh the page.",
   "Release.NotFound": "Release not found.",
-  "Release.StepNotFound": "Step not found — it may have been deleted."
+  "Release.StepNotFound": "Step not found — it may have been deleted.",
+  "Track.InvalidTitle": "Enter a track title (up to 100 characters).",
+  "Track.TooManyTracks": "A release can have at most 30 tracks.",
+  "Track.InvalidFile": "Upload an audio file (WAV, MP3, FLAC, AIFF, M4A, OGG) up to 150 MB.",
+  "Track.InvalidWaveform": "Could not read the file's length. Try another format.",
+  "Track.UploadMissing": "The file did not reach the storage. Upload it again.",
+  "Track.InvalidComment": "Write a note (up to 1000 characters) at a moment inside the track.",
+  "Track.NotFound": "Track not found; it may have been deleted.",
+  "Track.VersionNotFound": "Version not found; it may have been deleted.",
+  "Track.CommentNotFound": "Note not found; it may have been deleted.",
+  "Track.NotCommentAuthor": "Only the author can edit or delete this note.",
+  "Storage.NotConfigured": "File storage is not set up on the server. Contact the administrator."
 }

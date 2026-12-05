@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   CalendarDays,
+  Disc3,
   KeyRound,
   ListChecks,
   LogOut,
@@ -168,6 +169,9 @@ function Sidebar() {
         <NavLink to="/tasks" data-tour="myTasks" className={({ isActive }) => navItem(isActive)}>
           <ListChecks size={17} /> {t("nav.myTasks")}
           <Badge count={activeMine} />
+        </NavLink>
+        <NavLink to="/releases" className={({ isActive }) => navItem(isActive)}>
+          <Disc3 size={17} /> {t("nav.releases")}
         </NavLink>
         <NavLink to="/calendar" data-tour="calendar" className={({ isActive }) => navItem(isActive)}>
           <CalendarDays size={17} /> {t("nav.calendar")}

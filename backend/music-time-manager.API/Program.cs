@@ -21,6 +21,7 @@ using music_time_manager.API.Middlewares;
 using music_time_manager.API.Middlewares.ExceptionHandlers;
 using music_time_manager.Application.Interfaces.Services;
 using music_time_manager.Infrastructure.Notifications;
+using music_time_manager.Infrastructure.Storage;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -83,6 +84,8 @@ builder.Services.AddScoped<ITaskService, TaskService>();
 builder.Services.AddScoped<ISubtaskService, SubtaskService>();
 builder.Services.AddScoped<IGroupService, GroupService>();
 builder.Services.AddScoped<IReleaseService, ReleaseService>();
+builder.Services.AddScoped<ITrackService, TrackService>();
+builder.Services.AddAudioStorage(builder.Configuration);
 
 // Handlers
 builder.Services.AddScoped<IFailureHandler, FailureHandler>();

@@ -1,27 +1,30 @@
 import { type FormEvent, type PointerEvent as ReactPointerEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useMatch, useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { AnimatePresence, motion } from "framer-motion";
 import { toast } from "sonner";
-import { ArrowLeft, Check, ChevronRight, Disc3, PartyPopper, Pencil, Plus, Trash2, X } from "lucide-react";
-import { Button, Card, EmptyState, Input, Skeleton } from "./components";
+import { ArrowLeft, Check, ChevronRight, Disc3, Lock, MessageSquare, Music2, PartyPopper, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Button, Card, EmptyState, Input, PageHeader, Skeleton } from "./components";
 import { DueDatePicker } from "./date-picker";
+import { TracksSection } from "./track-pages";
 import { useConfirm } from "./confirm";
 import { getApiErrorMessage } from "./api/client";
-import { useGroupId } from "./api/hooks";
+import { GroupProvider, useGroupId, usePersonalQuery } from "./api/hooks";
+import { WhereChooser } from "./task-modals";
 import {
   useAddStepMutation,
   useCreateReleaseMutation,
   useDeleteReleaseMutation,
   useDeleteStepMutation,
+  useMyReleasesQuery,
   useReleaseQuery,
   useReleasesQuery,
   useReorderStepsMutation,
   useUpdateReleaseMutation,
   useUpdateStepMutation,
 } from "./api/releases";
-import { cn, pageMotion } from "./lib";
-import type { ReleaseDetails, ReleaseStep, Task } from "./types";
+import { cn, colorFor, pageMotion } from "./lib";
+import type { MyRelease, ReleaseDetails, ReleaseStep, Task } from "./types";
 
 const DAY = 86_400_000;
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
@@ -60,6 +63,19 @@ function useWhen() {
     const date = new Intl.DateTimeFormat(i18n.language, { day: "numeric", month: "long" }).format(d);
     const rel = days > 0 ? t("release.inDays", { count: days }) : days === 0 ? t("release.today") : t("release.released");
     return { date, rel };
+  };
+}
+
+/**
+ * A release opens from its project (/p/:g/releases/:id) or from the global releases page (/releases/:g/:id),
+ * which is the only home of personal releases. Links and "back" stay on the side the user came from.
+ */
+function useReleasePaths() {
+  const g = useGroupId();
+  const global = !!useMatch("/releases/*");
+  return {
+    list: global ? "/releases" : `/p/${g}/releases`,
+    one: (id: string) => (global ? `/releases/${g}/${id}` : `/p/${g}/releases/${id}`),
   };
 }
 
@@ -131,12 +147,143 @@ export function ReleasesPage() {
   );
 }
 
+// ---------- all releases (menu "Releases") ----------
+
+/** Personal releases and those of every project in one place, soonest first; finished ones below. */
+export function MyReleasesPage() {
+  const { t } = useTranslation();
+  const releases = useMyReleasesQuery();
+  const personal = usePersonalQuery().data?.groupId;
+  const [creating, setCreating] = useState(false);
+  const [target, setTarget] = useState<string | null>(null);
+  const today = startOfDay(new Date()).getTime();
+  const upcoming = (releases.data ?? []).filter((r) => new Date(r.releaseDate).getTime() >= today);
+  const out = (releases.data ?? []).filter((r) => new Date(r.releaseDate).getTime() < today).reverse();
+  const create = () => {
+    setTarget(personal ?? null);
+    setCreating(true);
+  };
+  const newButton = (
+    <Button onClick={create} disabled={!personal} icon={<Plus size={16} />}>
+      {t("release.new")}
+    </Button>
+  );
+
+  return (
+    <motion.div {...pageMotion}>
+      <PageHeader title={t("nav.releases")} description={t("release.allDescription")} action={newButton} />
+      {releases.isPending ? (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Skeleton className="h-36" />
+          <Skeleton className="h-36" />
+        </div>
+      ) : !releases.data?.length ? (
+        <EmptyState icon={<Disc3 size={22} />} title={t("release.emptyTitle")} text={t("release.emptyAllText")} action={newButton} />
+      ) : (
+        <div className="space-y-8">
+          {upcoming.length > 0 && <ReleaseGrid releases={upcoming} />}
+          {out.length > 0 && (
+            <section>
+              <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-stone-400 dark:text-neutral-500">{t("release.outSection")}</h2>
+              <ReleaseGrid releases={out} />
+            </section>
+          )}
+        </div>
+      )}
+      {target && (
+        <GroupProvider value={target}>
+          <ReleaseModal
+            open={creating}
+            onClose={() => setCreating(false)}
+            where={<WhereChooser value={target} onChange={setTarget} />}
+          />
+        </GroupProvider>
+      )}
+    </motion.div>
+  );
+}
+
+function ReleaseGrid({ releases }: { releases: MyRelease[] }) {
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      {releases.map((r) => (
+        <ReleaseCard key={r.id} release={r} />
+      ))}
+    </div>
+  );
+}
+
+function ReleaseCard({ release: r }: { release: MyRelease }) {
+  const { t } = useTranslation();
+  const w = useWhen()(r.releaseDate);
+  const ready = r.stepCount > 0 && r.doneCount === r.stepCount;
+  return (
+    <Link
+      to={`/releases/${r.groupId}/${r.id}`}
+      className="group block rounded-2xl border border-stone-200/80 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-stone-300 hover:shadow-md dark:border-neutral-800 dark:bg-neutral-900 dark:hover:border-neutral-700"
+    >
+      <div className="flex items-start gap-3">
+        {/* Cover placeholder in the project's colour; personal releases stay neutral. */}
+        <span
+          className="grid h-12 w-12 shrink-0 place-items-center rounded-xl text-white shadow-inner"
+          style={{ background: r.isPersonal ? "linear-gradient(135deg,#44403c,#1c1917)" : `linear-gradient(135deg, ${colorFor(r.groupId)}, #1c1917)` }}
+        >
+          <Disc3 size={22} className="transition-transform duration-700 group-hover:rotate-180" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="flex items-center gap-2">
+            <span className="truncate font-semibold">{r.title}</span>
+            {ready && (
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+                <Check size={12} strokeWidth={3} /> {t("release.ready")}
+              </span>
+            )}
+          </p>
+          <p className="mt-0.5 truncate text-sm text-stone-500 dark:text-neutral-400">
+            {w.date} · {w.rel}
+          </p>
+          <span className="mt-1.5 inline-flex max-w-full items-center gap-1.5 rounded-full bg-stone-100 px-2 py-0.5 text-xs font-medium text-stone-600 dark:bg-neutral-800 dark:text-neutral-300">
+            {r.isPersonal ? <Lock size={11} /> : <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: colorFor(r.groupId) }} />}
+            <span className="truncate">{r.isPersonal ? t("task.personal") : r.groupName}</span>
+          </span>
+        </div>
+        <ChevronRight size={18} className="mt-1 shrink-0 text-stone-300 transition group-hover:translate-x-0.5 group-hover:text-stone-500" />
+      </div>
+      <div className="mt-4 h-1 overflow-hidden rounded-full bg-stone-100 dark:bg-neutral-800">
+        <div className="h-full rounded-full bg-stone-900 dark:bg-neutral-100" style={{ width: `${r.stepCount ? (r.doneCount / r.stepCount) * 100 : 0}%` }} />
+      </div>
+      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-stone-500 dark:text-neutral-400">
+        <span>{t("release.progress", { done: r.doneCount, total: r.stepCount })}</span>
+        <span className="inline-flex items-center gap-1">
+          <Music2 size={12} /> {t("release.tracks", { count: r.trackCount })}
+        </span>
+        {r.openNotes > 0 && (
+          <span className="inline-flex items-center gap-1 font-medium text-amber-700 dark:text-amber-400">
+            <MessageSquare size={12} /> {t("track.openComments", { count: r.openNotes })}
+          </span>
+        )}
+      </div>
+    </Link>
+  );
+}
+
 // ---------- create / edit ----------
 
-function ReleaseModal({ open, onClose, release }: { open: boolean; onClose: () => void; release?: ReleaseDetails }) {
+function ReleaseModal({
+  open,
+  onClose,
+  release,
+  where,
+}: {
+  open: boolean;
+  onClose: () => void;
+  release?: ReleaseDetails;
+  /** Chooser of the project or personal space, for a release created outside a project. */
+  where?: React.ReactNode;
+}) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const groupId = useGroupId();
+  const paths = useReleasePaths();
   const confirm = useConfirm();
   const create = useCreateReleaseMutation();
   const update = useUpdateReleaseMutation();
@@ -187,7 +334,7 @@ function ReleaseModal({ open, onClose, release }: { open: boolean; onClose: () =
       {
         onSuccess: ({ id }) => {
           onClose();
-          navigate(`/p/${groupId}/releases/${id}`);
+          navigate(paths.one(id));
         },
         onError: (err) => toast.error(getApiErrorMessage(err)),
       },
@@ -207,7 +354,7 @@ function ReleaseModal({ open, onClose, release }: { open: boolean; onClose: () =
       onSuccess: () => {
         toast.success(t("release.deleted", { title: release.title }));
         onClose();
-        navigate("..", { relative: "path" });
+        navigate(paths.list);
       },
       onError: (err) => toast.error(getApiErrorMessage(err)),
     });
@@ -238,6 +385,7 @@ function ReleaseModal({ open, onClose, release }: { open: boolean; onClose: () =
                   <X size={18} />
                 </button>
               </div>
+              {where}
               <label className="block">
                 <span className="mb-1.5 block text-sm text-stone-500 dark:text-neutral-400">{t("release.name")}</span>
                 <Input
@@ -285,6 +433,8 @@ export function ReleasePage() {
   const { releaseId } = useParams<{ releaseId: string }>();
   const query = useReleaseQuery(releaseId!);
   const when = useWhen();
+  const paths = useReleasePaths();
+  const isPersonal = useGroupId() === usePersonalQuery().data?.groupId;
   const [editing, setEditing] = useState(false);
 
   if (query.isPending)
@@ -300,7 +450,7 @@ export function ReleasePage() {
         icon={<Disc3 size={22} />}
         title={t("release.notFound")}
         action={
-          <Link to=".." relative="path" className="text-sm font-medium underline underline-offset-4">
+          <Link to={paths.list} className="text-sm font-medium underline underline-offset-4">
             {t("release.back")}
           </Link>
         }
@@ -313,7 +463,7 @@ export function ReleasePage() {
 
   return (
     <motion.div {...pageMotion}>
-      <Link to=".." relative="path" className="mb-3 inline-flex items-center gap-1.5 text-sm text-stone-500 hover:text-stone-900 dark:text-neutral-400 dark:hover:text-white">
+      <Link to={paths.list} className="mb-3 inline-flex items-center gap-1.5 text-sm text-stone-500 hover:text-stone-900 dark:text-neutral-400 dark:hover:text-white">
         <ArrowLeft size={15} /> {t("release.back")}
       </Link>
       <StepBoard release={release}>
@@ -323,6 +473,11 @@ export function ReleasePage() {
             <p className="mt-0.5 text-stone-500 dark:text-neutral-400">
               {t("release.out", { date: w.date })} · {w.rel}
             </p>
+            {isPersonal && (
+              <span className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-stone-100 px-2 py-0.5 text-xs font-medium text-stone-600 dark:bg-neutral-800 dark:text-neutral-300">
+                <Lock size={11} /> {t("release.personalBadge")}
+              </span>
+            )}
           </div>
           <Button variant="secondary" onClick={() => setEditing(true)} icon={<Pencil size={14} />}>
             <span className="hidden sm:inline">{t("common.change")}</span>
@@ -339,6 +494,7 @@ export function ReleasePage() {
         </p>
       </StepBoard>
       <AnimatePresence>{release.steps.length > 0 && done === release.steps.length && <ReleaseDone release={release} />}</AnimatePresence>
+      <TracksSection release={release} />
       <ReleaseModal open={editing} onClose={() => setEditing(false)} release={release} />
     </motion.div>
   );
@@ -348,6 +504,7 @@ export function ReleasePage() {
 function ReleaseDone({ release }: { release: ReleaseDetails }) {
   const { t } = useTranslation();
   const when = useWhen();
+  const paths = useReleasePaths();
   const [creating, setCreating] = useState(false);
   // Opening an already finished release shows the card quietly; finishing it here plays the burst.
   const [burst] = useState(() => justFinished.delete(release.id));
@@ -413,8 +570,7 @@ function ReleaseDone({ release }: { release: ReleaseDetails }) {
                 {t("release.nextRelease")}
               </Button>
               <Link
-                to=".."
-                relative="path"
+                to={paths.list}
                 className="inline-flex items-center rounded-xl px-3 py-2 text-sm font-medium text-stone-600 hover:bg-stone-100 dark:text-neutral-300 dark:hover:bg-neutral-800"
               >
                 {t("release.back")}

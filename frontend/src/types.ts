@@ -91,6 +91,16 @@ export interface ReleaseSummary {
   doneCount: number;
 }
 
+/** A release in the cross-project "Releases" page. */
+export interface MyRelease extends ReleaseSummary {
+  groupId: string;
+  groupName: string;
+  isPersonal: boolean;
+  trackCount: number;
+  /** Unresolved notes on its tracks. */
+  openNotes: number;
+}
+
 export interface ReleaseStep {
   id: string;
   title: string;
@@ -104,6 +114,55 @@ export interface ReleaseDetails {
   title: string;
   releaseDate: string;
   steps: ReleaseStep[];
+}
+
+export interface TrackVersion {
+  id: string;
+  number: number;
+  fileName: string;
+  sizeBytes: number;
+  durationSeconds: number;
+  uploadedBy: string;
+  uploadedByName: string;
+  uploadedAt: string;
+}
+
+export interface Track {
+  id: string;
+  title: string;
+  position: number;
+  /** Newest first. */
+  versions: TrackVersion[];
+  /** Unresolved comment threads across all versions. */
+  openComments: number;
+}
+
+export type CommentKind = "Note" | "Praise";
+
+export interface TrackComment {
+  id: string;
+  versionId: string;
+  versionNumber: number;
+  parentId?: string | null;
+  /** Note: something to fix. Praise: a moment that works. Replies share their thread's kind. */
+  kind: CommentKind;
+  startSeconds: number;
+  /** Null for a comment on a single moment. */
+  endSeconds?: number | null;
+  text: string;
+  authorId: string;
+  authorName: string;
+  resolved: boolean;
+  createdAt: string;
+  /** Set once the author changed the text. */
+  editedAt?: string | null;
+}
+
+export interface Playback {
+  url: string;
+  downloadUrl: string;
+  durationSeconds: number;
+  peaks: number[];
 }
 
 export interface UserStats {

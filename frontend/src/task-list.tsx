@@ -2,7 +2,7 @@ import { type ReactNode, useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { AnimatePresence, motion } from "framer-motion";
-import { CalendarClock, Check, Clock3, Disc3, ListTree, Lock, RotateCcw } from "lucide-react";
+import { CalendarClock, Check, ChevronRight, Clock3, Disc3, ListTree, Lock, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { AvatarGroup, Card } from "./components";
 import { useQueryClient } from "@tanstack/react-query";
@@ -148,7 +148,8 @@ function TaskRowInner({ task, showProject, onOpen, onRecreate }: RowProps) {
             )}
             {task.releaseId && (
               <Link
-                to={`/p/${groupId}/releases/${task.releaseId}`}
+                // Personal releases live on the global releases page; the personal space is not a project page.
+                to={isPersonal ? `/releases/${groupId}/${task.releaseId}` : `/p/${groupId}/releases/${task.releaseId}`}
                 onClick={(e) => e.stopPropagation()}
                 className="inline-flex items-center gap-1 rounded-full bg-stone-100 px-2 py-0.5 font-medium text-stone-600 hover:bg-stone-200 dark:bg-neutral-800 dark:text-neutral-300"
               >
@@ -217,10 +218,17 @@ export function TaskSection({
   tone,
   ...row
 }: Omit<RowProps, "task"> & { title: string; icon?: ReactNode; tasks: Task[]; tone?: "red" }) {
+  const [open, setOpen] = useState(true);
   if (!tasks.length) return null;
   return (
     <section>
-      <div className="mb-2.5 flex items-center gap-2 px-1">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="group mb-2.5 flex items-center gap-2 rounded-md px-1"
+      >
+        <ChevronRight size={14} className={cn("text-stone-400 transition group-hover:text-stone-700 dark:group-hover:text-neutral-200", open && "rotate-90")} />
         {icon}
         <h2 className={cn("text-sm font-semibold", tone === "red" ? "text-red-600 dark:text-red-400" : "text-stone-700 dark:text-neutral-300")}>
           {title}
@@ -228,14 +236,20 @@ export function TaskSection({
         <span className="rounded-full bg-stone-200/80 px-2 py-0.5 text-xs text-stone-500 dark:bg-neutral-800 dark:text-neutral-400">
           {tasks.length}
         </span>
-      </div>
-      <div className="space-y-2">
-        <AnimatePresence initial={false}>
-          {tasks.map((task) => (
-            <TaskRow key={task.id} task={task} {...row} />
-          ))}
-        </AnimatePresence>
-      </div>
+      </button>
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
+            <div className="space-y-2">
+              <AnimatePresence initial={false}>
+                {tasks.map((task) => (
+                  <TaskRow key={task.id} task={task} {...row} />
+                ))}
+              </AnimatePresence>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </section>
   );
 }

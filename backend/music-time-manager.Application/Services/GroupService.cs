@@ -1,3 +1,4 @@
+using music_time_manager.Application.Interfaces.Services;
 using music_time_manager.Core.Errors;
 using music_time_manager.Core.Interfaces;
 using music_time_manager.Core.Models;
@@ -27,10 +28,12 @@ public interface IGroupService
 public class GroupService : IGroupService
 {
     private readonly IGroupRepository _groups;
+    private readonly IAudioStorage _storage;
 
-    public GroupService(IGroupRepository groups)
+    public GroupService(IGroupRepository groups, IAudioStorage storage)
     {
         _groups = groups;
+        _storage = storage;
     }
 
     public async Task<ResultT<List<GroupSummary>>> GetMine(Guid userId, CancellationToken ct = default) =>
@@ -71,6 +74,7 @@ public class GroupService : IGroupService
         if (access.IsFailure) return access;
 
         await _groups.Delete(groupId, ct);
+        await _storage.TryDeletePrefix(StorageKeys.Group(groupId));
         return Result.Success;
     }
 

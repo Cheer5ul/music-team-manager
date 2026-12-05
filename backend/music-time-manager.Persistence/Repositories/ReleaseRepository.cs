@@ -16,6 +16,19 @@ public class ReleaseRepository(MusicTimeManagerDbContext db) : IReleaseRepositor
                 r.Steps.Count, r.Steps.Count(s => s.Status == Status.Done)))
             .ToListAsync(ct);
 
+    public Task<List<MyRelease>> GetForUser(Guid userId, CancellationToken ct) =>
+        db.Releases.AsNoTracking()
+            .Where(r => r.Group.Members.Any(m => m.UserId == userId))
+            .OrderBy(r => r.ReleaseDate)
+            .Select(r => new MyRelease(r.Id, r.Title, r.ReleaseDate,
+                r.Steps.Count, r.Steps.Count(s => s.Status == Status.Done),
+                r.GroupId, r.Group.Name, r.Group.IsPersonal,
+                db.Tracks.Count(t => t.ReleaseId == r.Id),
+                // Same rule as a track's open count: unresolved root notes; praise is never "open".
+                db.TrackComments.Count(c => c.Version.Track.ReleaseId == r.Id && c.ParentId == null
+                                            && c.Kind == CommentKind.Note && !c.Resolved)))
+            .ToListAsync(ct);
+
     public async Task<ReleaseDetails?> Get(Guid groupId, Guid releaseId, CancellationToken ct)
     {
         var release = await db.Releases.AsNoTracking()

@@ -470,7 +470,8 @@ function useTimelineDrag(day: Date, scroller: React.RefObject<HTMLDivElement | n
       const canUndo = s.mode === "resize" || oldStart > new Date();
       toast.success(
         s.mode === "move" ? t("calendar.moved", { time: timeRange(at(s.top), null, i18n.language) }) : t("calendar.resized", { length: durationLabel(s.length, t) }),
-        canUndo ? { action: { label: t("task.undo"), onClick: () => void undo() }, duration: 8000 } : undefined,
+        // One toast for all drags: each new move replaces it instead of stacking up.
+        { id: "day-reschedule", action: canUndo ? { label: t("task.undo"), onClick: () => void undo() } : undefined, duration: canUndo ? 8000 : 4000 },
       );
     } catch (error) {
       toast.error(getApiErrorMessage(error));

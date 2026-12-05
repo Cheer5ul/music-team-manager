@@ -9,6 +9,8 @@ namespace music_time_manager.Core.Interfaces;
 public interface IReleaseRepository
 {
     Task<List<ReleaseSummary>> GetForGroup(Guid groupId, CancellationToken ct);
+    /// <summary>Releases of every group the user belongs to, the personal one included.</summary>
+    Task<List<MyRelease>> GetForUser(Guid userId, CancellationToken ct);
     Task<ReleaseDetails?> Get(Guid groupId, Guid releaseId, CancellationToken ct);
     Task<bool> Exists(Guid groupId, Guid releaseId, CancellationToken ct);
     Task<int> CountSteps(Guid groupId, Guid releaseId, CancellationToken ct);

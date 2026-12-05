@@ -1,3 +1,4 @@
+using music_time_manager.Application.Interfaces.Services;
 using music_time_manager.Core.Errors;
 using music_time_manager.Core.Interfaces;
 using music_time_manager.Core.Models;
@@ -25,7 +26,7 @@ public interface IReleaseService
 /// Steps are tasks, but release screens edit them here: a step may be dated in the past
 /// (work already done before the release was planned), which the plain task endpoints refuse.
 /// </remarks>
-public class ReleaseService(IReleaseRepository releases) : IReleaseService
+public class ReleaseService(IReleaseRepository releases, IAudioStorage storage) : IReleaseService
 {
     public Task<List<ReleaseSummary>> GetForGroup(Guid groupId, CancellationToken ct) =>
         releases.GetForGroup(groupId, ct);
@@ -66,6 +67,7 @@ public class ReleaseService(IReleaseRepository releases) : IReleaseService
     {
         if (!await releases.Exists(groupId, releaseId, ct)) return Result.Failures([ReleaseErrors.NotFound(releaseId)]);
         await releases.Delete(groupId, releaseId, ct);
+        await storage.TryDeletePrefix(StorageKeys.Release(groupId, releaseId));
         return Result.Success;
     }
 

@@ -71,7 +71,8 @@ public class FailureHandler : IFailureHandler
         [ErrorType.Unauthorized] = StatusCodes.Status401Unauthorized,
         [ErrorType.Conflict] = StatusCodes.Status409Conflict,
         [ErrorType.Validation] = StatusCodes.Status400BadRequest,
-        [ErrorType.DomainInvariantViolation] = StatusCodes.Status422UnprocessableEntity
+        [ErrorType.DomainInvariantViolation] = StatusCodes.Status422UnprocessableEntity,
+        [ErrorType.Unavailable] = StatusCodes.Status503ServiceUnavailable
     };
 
     private string GetErrorType(Result result)

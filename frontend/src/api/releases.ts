@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "./client";
 import { useGroupId } from "./hooks";
-import type { ReleaseDetails, ReleaseSummary } from "../types";
+import type { MyRelease, ReleaseDetails, ReleaseSummary } from "../types";
 
 export interface NewStep {
   title: string;
@@ -18,6 +18,14 @@ export const useReleasesQuery = () => {
     queryFn: async () => (await apiClient.get<ReleaseSummary[]>(`/groups/${g}/releases`)).data,
   });
 };
+
+/** Every release the user can open: personal ones and those of their projects. */
+export const myReleasesKey = ["me", "releases"] as const;
+export const useMyReleasesQuery = () =>
+  useQuery({
+    queryKey: myReleasesKey,
+    queryFn: async () => (await apiClient.get<MyRelease[]>("/me/releases")).data,
+  });
 
 export const useReleaseQuery = (id: string) => {
   const g = useGroupId();
@@ -38,6 +46,7 @@ function useReleaseMutation<T, R>(fn: (g: string, body: T) => Promise<R>) {
         queryClient.invalidateQueries({ queryKey: releasesKey(g) }),
         queryClient.invalidateQueries({ queryKey: ["groups", g, "tasks"] }),
         queryClient.invalidateQueries({ queryKey: ["me", "tasks"] }),
+        queryClient.invalidateQueries({ queryKey: myReleasesKey }),
       ]),
   });
 }
@@ -61,6 +70,7 @@ export function useDeleteReleaseMutation() {
       void queryClient.invalidateQueries({ queryKey: releasesKey(g), predicate: (q) => q.queryKey[3] !== id });
       void queryClient.invalidateQueries({ queryKey: ["groups", g, "tasks"] });
       void queryClient.invalidateQueries({ queryKey: ["me", "tasks"] });
+      void queryClient.invalidateQueries({ queryKey: myReleasesKey });
     },
   });
 }

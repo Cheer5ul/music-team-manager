@@ -5,6 +5,10 @@ namespace music_time_manager.Core.Models;
 /// <summary>A release in the project list: progress counts only.</summary>
 public record ReleaseSummary(Guid Id, string Title, DateTime ReleaseDate, int StepCount, int DoneCount);
 
+/// <summary>A release in the cross-project "Releases" list: where it lives, its progress and its tracks.</summary>
+public record MyRelease(Guid Id, string Title, DateTime ReleaseDate, int StepCount, int DoneCount,
+    Guid GroupId, string GroupName, bool IsPersonal, int TrackCount, int OpenNotes);
+
 /// <summary>A step of a release. Steps are ordinary tasks linked to the release, ordered by Position.</summary>
 public record ReleaseStep(Guid Id, string Title, DateTime DueDate, bool Done, int Position);
 

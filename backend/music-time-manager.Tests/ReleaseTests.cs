@@ -12,6 +12,9 @@ public class ReleaseTests(ApiFactory factory)
     private record Step(Guid Id, string Title, DateTime DueDate, bool Done, int Position);
     private record Details(Guid Id, string Title, DateTime ReleaseDate, List<Step> Steps);
     private record TaskItem(Guid Id, string Title, Guid? ReleaseId, string? ReleaseTitle);
+    private record Personal(Guid GroupId);
+    private record Mine(Guid Id, string Title, Guid GroupId, string GroupName, bool IsPersonal,
+        int StepCount, int TrackCount, int OpenNotes);
 
     private static readonly DateTime Release = DateTime.UtcNow.Date.AddDays(40).AddHours(15);
 
@@ -142,5 +145,38 @@ public class ReleaseTests(ApiFactory factory)
         var viaOther = await stranger.PatchAsJsonAsync($"{otherG}/releases/{otherId}/steps/{step}", new { done = true });
         Assert.Equal(HttpStatusCode.NotFound, viaOther.StatusCode);
         Assert.False((await owner.GetFromJsonAsync<Details>($"{g}/releases/{id}"))!.Steps[0].Done);
+    }
+
+    [Fact]
+    public async Task Releases_page_lists_personal_and_project_releases_of_the_caller_only()
+    {
+        var client = await factory.CreateApprovedClient();
+        var (projectG, projectId) = await CreateRelease(client, "Band EP");
+        var personal = (await client.GetFromJsonAsync<Personal>("/me/personal"))!.GroupId;
+        var create = await client.PostAsJsonAsync($"/groups/{personal}/releases", new
+        {
+            title = "Solo single",
+            releaseDate = Release.AddDays(-10),
+            steps = new[] { new { title = "Mix", dueDate = Release.AddDays(-20) } },
+        });
+        Assert.Equal(HttpStatusCode.OK, create.StatusCode);
+        var soloId = (await create.Content.ReadFromJsonAsync<Created>())!.Id;
+        // Tracks work in the personal space as in a project.
+        var track = await client.PostAsJsonAsync($"/groups/{personal}/releases/{soloId}/tracks", new { title = "Intro" });
+        Assert.Equal(HttpStatusCode.OK, track.StatusCode);
+
+        var list = (await client.GetFromJsonAsync<List<Mine>>("/me/releases"))!;
+        Assert.Equal(["Solo single", "Band EP"], list.Select(r => r.Title)); // soonest first
+        Assert.Equal((personal, true, 1, 1, 0), (list[0].GroupId, list[0].IsPersonal, list[0].StepCount, list[0].TrackCount, list[0].OpenNotes));
+        Assert.Equal((Guid.Parse(projectG.Split('/')[^1]), false, 0), (list[1].GroupId, list[1].IsPersonal, list[1].TrackCount));
+        Assert.Equal(projectId, list[1].Id);
+
+        // Personal steps are the caller's own tasks.
+        var mine = await client.GetFromJsonAsync<List<TaskItem>>("/me/tasks");
+        Assert.Contains(mine!, t => t.ReleaseId == soloId);
+
+        var stranger = await factory.CreateApprovedClient();
+        Assert.Empty((await stranger.GetFromJsonAsync<List<Mine>>("/me/releases"))!);
+        Assert.Equal(HttpStatusCode.NotFound, (await stranger.GetAsync($"/groups/{personal}/releases/{soloId}")).StatusCode);
     }
 }

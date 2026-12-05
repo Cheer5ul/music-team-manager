@@ -7,5 +7,6 @@ public enum ErrorType
     Conflict,
     Unauthorized,
     Forbidden,
-    DomainInvariantViolation
+    DomainInvariantViolation,
+    Unavailable
 }

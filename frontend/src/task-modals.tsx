@@ -178,6 +178,38 @@ function CreateTaskForm({ personal, initialDue, assignMe, projectName, onDone }:
   );
 }
 
+/** "Where": the personal space or one of the user's projects, as chips. */
+export function WhereChooser({ value, onChange, className }: { value: string; onChange: (groupId: string) => void; className?: string }) {
+  const { t } = useTranslation();
+  const groups = useGroupsQuery();
+  const personal = usePersonalQuery().data?.groupId;
+  const chip = (active: boolean) =>
+    cn(
+      "inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-xs font-medium transition",
+      active
+        ? "border-stone-900 bg-stone-900 text-white dark:border-white dark:bg-white dark:text-stone-900"
+        : "border-stone-200 text-stone-600 hover:border-stone-300 dark:border-neutral-700 dark:text-neutral-300",
+    );
+  return (
+    <div className={className}>
+      <p className="mb-2 text-xs font-medium uppercase tracking-wider text-stone-400">{t("task.where")}</p>
+      <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={t("task.where")}>
+        {personal && (
+          <button type="button" role="radio" aria-checked={value === personal} onClick={() => onChange(personal)} className={chip(value === personal)}>
+            <Lock size={11} /> {t("task.personal")}
+          </button>
+        )}
+        {groups.data?.map((g) => (
+          <button key={g.id} type="button" role="radio" aria-checked={g.id === value} onClick={() => onChange(g.id)} className={chip(g.id === value)}>
+            <span className="h-2 w-2 rounded-full" style={{ background: colorFor(g.id) }} />
+            {g.name}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /** Global "new task" dialog: personal list or a project; opens on a given day from the calendar. */
 export function CreateTaskModal() {
   const { t } = useTranslation();
@@ -209,13 +241,6 @@ export function CreateTaskModal() {
   const close = () => setOpen(false);
   const isPersonal = target === personal.data?.groupId;
   const project = groups.data?.find((g) => g.id === target);
-  const chip = (active: boolean) =>
-    cn(
-      "inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-xs font-medium transition",
-      active
-        ? "border-stone-900 bg-stone-900 text-white dark:border-white dark:bg-white dark:text-stone-900"
-        : "border-stone-200 text-stone-600 hover:border-stone-300 dark:border-neutral-700 dark:text-neutral-300",
-    );
   return (
     <AnimatePresence>
       {open && (
@@ -238,20 +263,7 @@ export function CreateTaskModal() {
                 <p className="text-sm text-stone-500">{t("common.loading")}</p>
               ) : (
                 <>
-                  <p className="mb-2 text-xs font-medium uppercase tracking-wider text-stone-400">{t("task.where")}</p>
-                  <div className="mb-5 flex flex-wrap gap-1.5" role="radiogroup" aria-label={t("task.where")}>
-                    {personal.data && (
-                      <button type="button" role="radio" aria-checked={isPersonal} onClick={() => setTarget(personal.data!.groupId)} className={chip(isPersonal)}>
-                        <Lock size={11} /> {t("task.personal")}
-                      </button>
-                    )}
-                    {groups.data?.map((g) => (
-                      <button key={g.id} type="button" role="radio" aria-checked={g.id === target} onClick={() => setTarget(g.id)} className={chip(g.id === target)}>
-                        <span className="h-2 w-2 rounded-full" style={{ background: colorFor(g.id) }} />
-                        {g.name}
-                      </button>
-                    ))}
-                  </div>
+                  <WhereChooser value={target} onChange={setTarget} className="mb-5" />
                   <GroupProvider value={target}>
                     <CreateTaskForm
                       key={target}

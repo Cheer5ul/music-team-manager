@@ -39,6 +39,7 @@ export function useLiveEvents(myId: string | undefined) {
     source.addEventListener("tasks", (event) => {
       const change = JSON.parse((event as MessageEvent<string>).data) as TaskChange;
       void queryClient.invalidateQueries({ queryKey: ["me", "tasks"] });
+      void queryClient.invalidateQueries({ queryKey: ["me", "releases"] });
       void queryClient.invalidateQueries({ queryKey: ["groups", change.groupId] });
       if (change.actorId !== myId && change.kind === "created")
         toast(t("live.created", { name: change.actorName, project: change.groupName }), {

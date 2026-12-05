@@ -270,6 +270,143 @@ namespace music_time_manager.Persistence.Migrations
                     b.ToTable("TelegramLinks");
                 });
 
+            modelBuilder.Entity("music_time_manager.Persistence.Entities.TrackCommentEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AuthorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("EditedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<double?>("EndSeconds")
+                        .HasColumnType("double precision");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid?>("ParentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Resolved")
+                        .HasColumnType("boolean");
+
+                    b.Property<double>("StartSeconds")
+                        .HasColumnType("double precision");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<Guid>("VersionId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ParentId");
+
+                    b.HasIndex("VersionId");
+
+                    b.ToTable("TrackComments");
+                });
+
+            modelBuilder.Entity("music_time_manager.Persistence.Entities.TrackEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("ReleaseId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReleaseId");
+
+                    b.HasIndex("GroupId", "ReleaseId", "Position");
+
+                    b.ToTable("Tracks");
+                });
+
+            modelBuilder.Entity("music_time_manager.Persistence.Entities.TrackVersionEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<double>("DurationSeconds")
+                        .HasColumnType("double precision");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int?>("Number")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ObjectKey")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.PrimitiveCollection<float[]>("Peaks")
+                        .HasColumnType("real[]");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("TrackId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("UploadedBy")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TrackId", "Number")
+                        .IsUnique();
+
+                    b.ToTable("TrackVersions");
+                });
+
             modelBuilder.Entity("music_time_manager.Persistence.Entities.UserAvatarEntity", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -462,6 +599,46 @@ namespace music_time_manager.Persistence.Migrations
                     b.Navigation("Release");
                 });
 
+            modelBuilder.Entity("music_time_manager.Persistence.Entities.TrackCommentEntity", b =>
+                {
+                    b.HasOne("music_time_manager.Persistence.Entities.TrackCommentEntity", "Parent")
+                        .WithMany()
+                        .HasForeignKey("ParentId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("music_time_manager.Persistence.Entities.TrackVersionEntity", "Version")
+                        .WithMany("Comments")
+                        .HasForeignKey("VersionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Parent");
+
+                    b.Navigation("Version");
+                });
+
+            modelBuilder.Entity("music_time_manager.Persistence.Entities.TrackEntity", b =>
+                {
+                    b.HasOne("music_time_manager.Persistence.Entities.ReleaseEntity", "Release")
+                        .WithMany()
+                        .HasForeignKey("ReleaseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Release");
+                });
+
+            modelBuilder.Entity("music_time_manager.Persistence.Entities.TrackVersionEntity", b =>
+                {
+                    b.HasOne("music_time_manager.Persistence.Entities.TrackEntity", "Track")
+                        .WithMany("Versions")
+                        .HasForeignKey("TrackId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Track");
+                });
+
             modelBuilder.Entity("music_time_manager.Persistence.Entities.UserAvatarEntity", b =>
                 {
                     b.HasOne("music_time_manager.Persistence.Entities.UserEntity", "User")
@@ -495,6 +672,16 @@ namespace music_time_manager.Persistence.Migrations
                     b.Navigation("SubtaskEntities");
 
                     b.Navigation("TaskAssignees");
+                });
+
+            modelBuilder.Entity("music_time_manager.Persistence.Entities.TrackEntity", b =>
+                {
+                    b.Navigation("Versions");
+                });
+
+            modelBuilder.Entity("music_time_manager.Persistence.Entities.TrackVersionEntity", b =>
+                {
+                    b.Navigation("Comments");
                 });
 
             modelBuilder.Entity("music_time_manager.Persistence.Entities.UserEntity", b =>

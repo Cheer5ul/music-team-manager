@@ -37,6 +37,7 @@ public static class DependencyInjection
         services.AddScoped<ITelegramRepository, TelegramRepository>();
         services.AddScoped<IGroupRepository, GroupRepository>();
         services.AddScoped<IReleaseRepository, ReleaseRepository>();
+        services.AddScoped<ITrackRepository, TrackRepository>();
         
         return services;
     }
