@@ -14,7 +14,7 @@ public interface ITrackService
     Task<Result> DeleteTrack(Guid groupId, Guid releaseId, Guid trackId, CancellationToken ct);
 
     Task<ResultT<UploadTicket>> RequestUpload(Guid groupId, Guid releaseId, Guid trackId, string fileName,
-        string contentType, long sizeBytes, Guid userId, CancellationToken ct);
+        string contentType, long sizeBytes, string contentMd5, Guid userId, CancellationToken ct);
     Task<Result> CompleteUpload(Guid groupId, Guid releaseId, Guid trackId, Guid versionId, double durationSeconds,
         float[]? peaks, CancellationToken ct);
     Task<Result> DeleteVersion(Guid groupId, Guid releaseId, Guid trackId, Guid versionId, CancellationToken ct);
@@ -78,11 +78,13 @@ public class TrackService(ITrackRepository tracks, IReleaseRepository releases, 
     }
 
     public async Task<ResultT<UploadTicket>> RequestUpload(Guid groupId, Guid releaseId, Guid trackId,
-        string fileName, string contentType, long sizeBytes, Guid userId, CancellationToken ct)
+        string fileName, string contentType, long sizeBytes, string contentMd5, Guid userId, CancellationToken ct)
     {
         if (!storage.IsConfigured) return ResultT<UploadTicket>.Failures([TrackErrors.StorageNotConfigured()]);
         if (TrackRules.CheckFile(fileName, contentType, sizeBytes) is { } error)
             return ResultT<UploadTicket>.Failures([error]);
+        if (!TrackRules.IsMd5(contentMd5))
+            return ResultT<UploadTicket>.Failures([TrackErrors.InvalidFile(TrackRules.MAX_FILE_BYTES / 1024 / 1024)]);
         if (!await tracks.TrackExists(groupId, releaseId, trackId, ct))
             return ResultT<UploadTicket>.Failures([TrackErrors.NotFound(trackId)]);
 
@@ -90,7 +92,7 @@ public class TrackService(ITrackRepository tracks, IReleaseRepository releases, 
         var name = Path.GetFileName(fileName.Trim());
         var key = StorageKeys.Version(groupId, releaseId, trackId, versionId, name);
         await tracks.AddPendingVersion(trackId, versionId, key, name, contentType, sizeBytes, userId, ct);
-        var url = await storage.GetUploadUrl(key, contentType, sizeBytes, UploadUrlLifetime);
+        var url = await storage.GetUploadUrl(key, contentType, sizeBytes, contentMd5, UploadUrlLifetime);
         return ResultT<UploadTicket>.Success(new UploadTicket(versionId, url, contentType));
     }
 
@@ -106,7 +108,8 @@ public class TrackService(ITrackRepository tracks, IReleaseRepository releases, 
         var stored = await storage.Find(version.ObjectKey, ct);
         if (stored is null || stored.SizeBytes != version.SizeBytes
                            || stored.SizeBytes is <= 0 or > TrackRules.MAX_FILE_BYTES
-                           || !TrackRules.IsAudio(stored.ContentType))
+                           || !TrackRules.IsAudio(stored.ContentType)
+                           || !TrackRules.LooksLikeAudio(await storage.ReadStart(version.ObjectKey, 16, ct)))
         {
             await tracks.DeleteVersion(versionId, ct);
             await storage.TryDeletePrefix(version.ObjectKey);

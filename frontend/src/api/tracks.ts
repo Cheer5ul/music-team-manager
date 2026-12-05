@@ -1,4 +1,5 @@
 import axios from "axios";
+import SparkMD5 from "spark-md5";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "./client";
 import { useGroupId } from "./hooks";
@@ -141,6 +142,12 @@ const MP3_KBPS_MONO = 160;
  * Already-compressed files that every browser plays (MP3, AAC/M4A) at a sane bitrate go up untouched:
  * encoding them again only loses quality. Everything else (WAV, FLAC, AIFF, OGG, huge MP3s) becomes MP3.
  */
+/** Base64 MD5 of the exact bytes: signed into the upload URL, so storage takes only this file. */
+async function md5Base64(body: Blob) {
+  const hex = SparkMD5.ArrayBuffer.hash(await body.arrayBuffer());
+  return btoa(String.fromCharCode(...hex.match(/../g)!.map((h) => parseInt(h, 16))));
+}
+
 const keepAsIs = (contentType: string, sizeBytes: number, duration: number) =>
   /^audio\/(mpeg|mp3|mp4|x-m4a|aac)$/i.test(contentType) && (sizeBytes * 8) / duration / 1000 <= 330;
 
@@ -199,19 +206,21 @@ export function useUploadVersionMutation(releaseId: string, trackId: string) {
         contentType = "audio/mpeg";
       }
 
+      const contentMd5 = await md5Base64(body);
       const url = `${base(g, releaseId)}/${trackId}/versions`;
       const ticket = (
         await apiClient.post<{ versionId: string; uploadUrl: string; contentType: string }>(`${url}/upload-url`, {
           fileName,
           contentType,
           sizeBytes: body.size,
+          contentMd5,
         })
       ).data;
       onProgress("uploading", 0);
       // Plain axios: the signed URL is storage, not our API, and must not get our cookies or headers.
       await axios
         .put(ticket.uploadUrl, body, {
-          headers: { "Content-Type": ticket.contentType },
+          headers: { "Content-Type": ticket.contentType, "Content-MD5": contentMd5 },
           onUploadProgress: (e) => onProgress("uploading", e.total ? e.loaded / e.total : 0),
         })
         .catch(() => {

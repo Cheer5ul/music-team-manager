@@ -11,10 +11,12 @@ public interface IAudioStorage
     /// <summary>False when Storage settings are missing: track uploads and playback answer 503.</summary>
     bool IsConfigured { get; }
     /// <summary>
-    /// A URL the browser PUTs the file to, with exactly this Content-Type and exactly this many bytes: both are
-    /// signed, so storage refuses any other file (a bigger one sent later through the same URL included).
+    /// A URL the browser PUTs the file to. The key (so the name and extension), Content-Type, size and Content-MD5
+    /// are all signed: storage refuses any other file, also one sent later through the same URL.
     /// </summary>
-    Task<string> GetUploadUrl(string key, string contentType, long sizeBytes, TimeSpan validFor);
+    Task<string> GetUploadUrl(string key, string contentType, long sizeBytes, string contentMd5, TimeSpan validFor);
+    /// <summary>The first bytes of the object (fewer if it is shorter), to check what the file really is.</summary>
+    Task<byte[]> ReadStart(string key, int count, CancellationToken ct);
     /// <summary>A URL to read the file; with a file name the browser saves it instead of playing.</summary>
     Task<string> GetDownloadUrl(string key, string? saveAsFileName, TimeSpan validFor);
     /// <summary>Null when there is no such object.</summary>

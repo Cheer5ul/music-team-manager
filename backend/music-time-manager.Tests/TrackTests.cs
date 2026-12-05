@@ -41,13 +41,25 @@ public class TrackTests(ApiFactory factory)
         return new Ctx(client, groupId, releaseId, (await track.Content.ReadFromJsonAsync<Created>())!.Id);
     }
 
+    /// <summary>The smallest bytes that start like a WAV file, plus a tag to tell files apart.</summary>
+    private static byte[] Wav(string tag = "") => [.. "RIFF0000WAVE"u8, .. System.Text.Encoding.ASCII.GetBytes(tag)];
+
+    private static string Md5(byte[] bytes) => Convert.ToBase64String(System.Security.Cryptography.MD5.HashData(bytes));
+
+    /// <summary>The browser's PUT: the bytes with the type and the MD5 header the URL was signed for.</summary>
+    private static async Task<HttpResponseMessage> Put(Ticket ticket, byte[] bytes, string? md5Header = null)
+    {
+        var put = new ByteArrayContent(bytes);
+        put.Headers.ContentType = new MediaTypeHeaderValue(ticket.ContentType);
+        put.Headers.ContentMD5 = Convert.FromBase64String(md5Header ?? Md5(bytes));
+        return await Storage.PutAsync(ticket.UploadUrl, put);
+    }
+
     /// <summary>The browser's upload: ask for a URL, PUT the bytes straight to storage, report it done.</summary>
     private static async Task<Guid> Upload(Ctx ctx, byte[] bytes, string fileName = "mix.wav", double duration = 90)
     {
-        var ticket = await RequestUpload(ctx, fileName, bytes.Length);
-        var put = new ByteArrayContent(bytes);
-        put.Headers.ContentType = new MediaTypeHeaderValue(ticket.ContentType);
-        Assert.Equal(HttpStatusCode.OK, (await Storage.PutAsync(ticket.UploadUrl, put)).StatusCode);
+        var ticket = await RequestUpload(ctx, fileName, bytes);
+        Assert.Equal(HttpStatusCode.OK, (await Put(ticket, bytes)).StatusCode);
 
         var complete = await ctx.Client.PostAsJsonAsync($"{ctx.Track}/versions/{ticket.VersionId}/complete",
             new { durationSeconds = duration, peaks = Peaks });
@@ -55,10 +67,10 @@ public class TrackTests(ApiFactory factory)
         return ticket.VersionId;
     }
 
-    private static async Task<Ticket> RequestUpload(Ctx ctx, string fileName, long size, string type = "audio/wav")
+    private static async Task<Ticket> RequestUpload(Ctx ctx, string fileName, byte[] bytes, string type = "audio/wav")
     {
         var response = await ctx.Client.PostAsJsonAsync($"{ctx.Track}/versions/upload-url",
-            new { fileName, contentType = type, sizeBytes = size });
+            new { fileName, contentType = type, sizeBytes = bytes.Length, contentMd5 = Md5(bytes) });
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         return (await response.Content.ReadFromJsonAsync<Ticket>())!;
     }
@@ -74,9 +86,9 @@ public class TrackTests(ApiFactory factory)
     public async Task Uploaded_versions_are_numbered_and_play_back_from_storage()
     {
         var ctx = await CreateTrack();
-        var first = "RIFF-first-mix"u8.ToArray();
+        var first = Wav("first-mix");
         await Upload(ctx, first);
-        var second = await Upload(ctx, "RIFF-second-mix"u8.ToArray(), "mix v2.wav", duration: 95);
+        var second = await Upload(ctx, Wav("second-mix"), "mix v2.wav", duration: 95);
 
         var track = await GetTrack(ctx);
         Assert.Equal([2, 1], track.Versions.Select(v => v.Number));
@@ -86,7 +98,7 @@ public class TrackTests(ApiFactory factory)
 
         var playback = await ctx.Client.GetFromJsonAsync<Playback>($"{ctx.Track}/versions/{second}/playback");
         Assert.Equal(Peaks, playback!.Peaks);
-        Assert.Equal("RIFF-second-mix", await Storage.GetStringAsync(playback.Url));
+        Assert.Equal(Wav("second-mix"), await Storage.GetByteArrayAsync(playback.Url));
         var download = await Storage.GetAsync(playback.DownloadUrl);
         Assert.Contains("attachment", download.Content.Headers.ContentDisposition?.ToString());
     }
@@ -95,7 +107,7 @@ public class TrackTests(ApiFactory factory)
     public async Task Complete_without_the_file_drops_the_pending_version()
     {
         var ctx = await CreateTrack();
-        var ticket = await RequestUpload(ctx, "mix.wav", 1000);
+        var ticket = await RequestUpload(ctx, "mix.wav", Wav());
 
         var complete = await ctx.Client.PostAsJsonAsync($"{ctx.Track}/versions/{ticket.VersionId}/complete",
             new { durationSeconds = 90, peaks = Peaks });
@@ -108,35 +120,50 @@ public class TrackTests(ApiFactory factory)
     }
 
     [Fact]
-    public async Task Upload_url_accepts_only_the_declared_size_even_after_completion()
+    public async Task Upload_url_accepts_only_the_declared_bytes_even_after_completion()
     {
         var ctx = await CreateTrack();
-        var ticket = await RequestUpload(ctx, "mix.wav", 4);
+        var mix = Wav("mix");
+        var ticket = await RequestUpload(ctx, "mix.wav", mix);
 
-        // A bigger file through the same URL: storage refuses it, the signature covers the size.
-        var bigger = new ByteArrayContent(new byte[64 * 1024]);
-        bigger.Headers.ContentType = new MediaTypeHeaderValue(ticket.ContentType);
-        Assert.False((await Storage.PutAsync(ticket.UploadUrl, bigger)).IsSuccessStatusCode);
+        // Another file through the same URL: a bigger one, or one of the same size, with either MD5 header.
+        var bigger = Wav(new string('x', 64 * 1024));
+        var sameSize = Wav("zip");
+        Assert.False((await Put(ticket, bigger)).IsSuccessStatusCode);
+        Assert.False((await Put(ticket, sameSize)).IsSuccessStatusCode);
+        Assert.False((await Put(ticket, sameSize, Md5(mix))).IsSuccessStatusCode);
 
-        var exact = new ByteArrayContent("RIFF"u8.ToArray());
-        exact.Headers.ContentType = new MediaTypeHeaderValue(ticket.ContentType);
-        Assert.Equal(HttpStatusCode.OK, (await Storage.PutAsync(ticket.UploadUrl, exact)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Put(ticket, mix)).StatusCode);
         var complete = await ctx.Client.PostAsJsonAsync($"{ctx.Track}/versions/{ticket.VersionId}/complete",
             new { durationSeconds = 90, peaks = Peaks });
         Assert.Equal(HttpStatusCode.OK, complete.StatusCode);
 
-        // The URL is still alive after completion, and still refuses a swap for a bigger file.
-        var swap = new ByteArrayContent(new byte[64 * 1024]);
-        swap.Headers.ContentType = new MediaTypeHeaderValue(ticket.ContentType);
-        Assert.False((await Storage.PutAsync(ticket.UploadUrl, swap)).IsSuccessStatusCode);
-        Assert.Equal(4, (await GetTrack(ctx)).Versions.Single().SizeBytes);
+        // The URL is still alive after completion, and still refuses any swap.
+        Assert.False((await Put(ticket, bigger)).IsSuccessStatusCode);
+        Assert.False((await Put(ticket, sameSize, Md5(mix))).IsSuccessStatusCode);
+        Assert.Equal(mix.Length, (await GetTrack(ctx)).Versions.Single().SizeBytes);
+    }
+
+    [Fact]
+    public async Task A_file_that_is_not_audio_inside_is_removed_on_complete()
+    {
+        var ctx = await CreateTrack();
+        var zip = "PK\u0003\u0004 not a song, an archive renamed to .mp3"u8.ToArray();
+        var ticket = await RequestUpload(ctx, "song.mp3", zip, "audio/mpeg");
+        Assert.Equal(HttpStatusCode.OK, (await Put(ticket, zip)).StatusCode);
+
+        var complete = await ctx.Client.PostAsJsonAsync($"{ctx.Track}/versions/{ticket.VersionId}/complete",
+            new { durationSeconds = 90, peaks = Peaks });
+        Assert.Equal(HttpStatusCode.BadRequest, complete.StatusCode);
+        Assert.Empty((await GetTrack(ctx)).Versions);
+        Assert.False(await InStorage(ctx, ticket.VersionId, "song.mp3"));
     }
 
     [Fact]
     public async Task Pending_upload_is_not_listed_and_cannot_be_played()
     {
         var ctx = await CreateTrack();
-        var ticket = await RequestUpload(ctx, "mix.wav", 1000);
+        var ticket = await RequestUpload(ctx, "mix.wav", Wav());
 
         Assert.Empty((await GetTrack(ctx)).Versions);
         var play = await ctx.Client.GetAsync($"{ctx.Track}/versions/{ticket.VersionId}/playback");
@@ -153,7 +180,19 @@ public class TrackTests(ApiFactory factory)
     {
         var ctx = await CreateTrack();
         var response = await ctx.Client.PostAsJsonAsync($"{ctx.Track}/versions/upload-url",
-            new { fileName, contentType = type, sizeBytes = size });
+            new { fileName, contentType = type, sizeBytes = size, contentMd5 = Md5(Wav()) });
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("not-base64")]
+    [InlineData("AAAA")]
+    public async Task Upload_needs_the_file_md5(string? contentMd5)
+    {
+        var ctx = await CreateTrack();
+        var response = await ctx.Client.PostAsJsonAsync($"{ctx.Track}/versions/upload-url",
+            new { fileName = "mix.wav", contentType = "audio/wav", sizeBytes = 100, contentMd5 });
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
@@ -161,7 +200,7 @@ public class TrackTests(ApiFactory factory)
     public async Task Comments_mark_regions_take_replies_and_can_be_resolved()
     {
         var ctx = await CreateTrack();
-        var v1 = await Upload(ctx, "RIFF-v1"u8.ToArray());
+        var v1 = await Upload(ctx, Wav("v1"));
 
         var add = await ctx.Client.PostAsJsonAsync($"{ctx.Track}/comments",
             new { versionId = v1, startSeconds = 30.0, endSeconds = 42.5, text = " The low end is too loud " });
@@ -173,7 +212,7 @@ public class TrackTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.OK, reply.StatusCode);
         Assert.Equal(1, (await GetTrack(ctx)).OpenComments);
 
-        var v2 = await Upload(ctx, "RIFF-v2"u8.ToArray());
+        var v2 = await Upload(ctx, Wav("v2"));
         await ctx.Client.PatchAsJsonAsync($"{ctx.Track}/comments/{root}", new { resolved = true });
 
         // Comments of every version come back, each with its version number.
@@ -198,7 +237,7 @@ public class TrackTests(ApiFactory factory)
     public async Task Praise_is_kept_apart_from_notes_to_fix()
     {
         var ctx = await CreateTrack();
-        var v1 = await Upload(ctx, "RIFF"u8.ToArray());
+        var v1 = await Upload(ctx, Wav(""));
         var praise = await ctx.Client.PostAsJsonAsync($"{ctx.Track}/comments",
             new { versionId = v1, startSeconds = 20.0, endSeconds = 28.0, text = "Great drop", kind = "Praise" });
         var id = (await praise.Content.ReadFromJsonAsync<Created>())!.Id;
@@ -219,7 +258,7 @@ public class TrackTests(ApiFactory factory)
     public async Task Invalid_comments_are_refused()
     {
         var ctx = await CreateTrack();
-        var v1 = await Upload(ctx, "RIFF"u8.ToArray(), duration: 60);
+        var v1 = await Upload(ctx, Wav(""), duration: 60);
         object[] bad =
         [
             new { versionId = v1, startSeconds = 10.0, text = " " },
@@ -235,7 +274,7 @@ public class TrackTests(ApiFactory factory)
     public async Task Members_resolve_any_comment_but_edit_only_their_own()
     {
         var ctx = await CreateTrack();
-        var v1 = await Upload(ctx, "RIFF"u8.ToArray());
+        var v1 = await Upload(ctx, Wav(""));
         var add = await ctx.Client.PostAsJsonAsync($"{ctx.Track}/comments", new { versionId = v1, startSeconds = 5.0, text = "Vocal too quiet" });
         var id = (await add.Content.ReadFromJsonAsync<Created>())!.Id;
 
@@ -259,13 +298,13 @@ public class TrackTests(ApiFactory factory)
     public async Task Deleting_a_track_or_its_release_removes_the_files()
     {
         var ctx = await CreateTrack();
-        var version = await Upload(ctx, "RIFF"u8.ToArray());
+        var version = await Upload(ctx, Wav(""));
         Assert.True(await InStorage(ctx, version));
         Assert.Equal(HttpStatusCode.OK, (await ctx.Client.DeleteAsync(ctx.Track)).StatusCode);
         Assert.False(await InStorage(ctx, version));
 
         var other = await CreateTrack();
-        var kept = await Upload(other, "RIFF"u8.ToArray());
+        var kept = await Upload(other, Wav(""));
         Assert.Equal(HttpStatusCode.OK, (await other.Client.DeleteAsync($"/groups/{other.GroupId}/releases/{other.ReleaseId}")).StatusCode);
         Assert.False(await InStorage(other, kept));
         Assert.Equal(HttpStatusCode.NotFound, (await other.Client.GetAsync(other.Tracks)).StatusCode);
@@ -275,7 +314,7 @@ public class TrackTests(ApiFactory factory)
     public async Task Other_projects_cannot_reach_tracks_files_or_comments()
     {
         var ctx = await CreateTrack();
-        var version = await Upload(ctx, "RIFF"u8.ToArray());
+        var version = await Upload(ctx, Wav(""));
         var stranger = await factory.CreateApprovedClient();
 
         Assert.Equal(HttpStatusCode.NotFound, (await stranger.GetAsync(ctx.Tracks)).StatusCode);

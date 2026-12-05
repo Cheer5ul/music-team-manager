@@ -56,7 +56,7 @@ public sealed class S3AudioStorage : IAudioStorage, IDisposable
     private AmazonS3Client Client =>
         _client ?? throw new InvalidOperationException("Storage is not configured.");
 
-    public Task<string> GetUploadUrl(string key, string contentType, long sizeBytes, TimeSpan validFor)
+    public Task<string> GetUploadUrl(string key, string contentType, long sizeBytes, string contentMd5, TimeSpan validFor)
     {
         var request = new GetPreSignedUrlRequest
         {
@@ -70,7 +70,26 @@ public sealed class S3AudioStorage : IAudioStorage, IDisposable
         // Signed Content-Length: a presigned PUT cannot cap the size otherwise, and the URL stays usable until it
         // expires, so without this a member could swap the checked file for a huge one after completing.
         request.Headers.ContentLength = sizeBytes;
+        // Signed MD5: storage checks the bytes against it, so not even a same-size file can replace the checked one.
+        request.Headers.ContentMD5 = contentMd5;
         return Client.GetPreSignedURLAsync(request);
+    }
+
+    public async Task<byte[]> ReadStart(string key, int count, CancellationToken ct)
+    {
+        using var response = await Client.GetObjectAsync(new GetObjectRequest
+        {
+            BucketName = _options.Bucket, Key = key, ByteRange = new ByteRange(0, count - 1),
+        }, ct);
+        var buffer = new byte[count];
+        var read = 0;
+        while (read < count)
+        {
+            var n = await response.ResponseStream.ReadAsync(buffer.AsMemory(read), ct);
+            if (n == 0) break;
+            read += n;
+        }
+        return buffer[..read];
     }
 
     public Task<string> GetDownloadUrl(string key, string? saveAsFileName, TimeSpan validFor)

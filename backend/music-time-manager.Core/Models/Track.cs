@@ -58,6 +58,28 @@ public static class TrackRules
             ? TrackErrors.InvalidFile(MAX_FILE_BYTES / 1024 / 1024)
             : null;
 
+    /// <summary>Base64 MD5 of the file (Content-MD5): signed into the upload URL, so storage takes only these bytes.</summary>
+    public static bool IsMd5(string? contentMd5)
+    {
+        Span<byte> digest = stackalloc byte[16];
+        return contentMd5 is { Length: 24 } && Convert.TryFromBase64String(contentMd5, digest, out var n) && n == 16;
+    }
+
+    /// <summary>
+    /// The file starts like audio: WAV/RF64, AIFF, FLAC, Ogg/Opus, MP4/M4A, an ID3 tag or an MPEG/AAC frame.
+    /// The declared type is only a claim; this keeps the bucket from hosting archives or programs renamed .mp3.
+    /// </summary>
+    public static bool LooksLikeAudio(byte[] head)
+    {
+        bool At(int offset, string text) =>
+            head.Length >= offset + text.Length
+            && head.AsSpan(offset, text.Length).SequenceEqual(System.Text.Encoding.ASCII.GetBytes(text));
+        return (At(0, "RIFF") || At(0, "RF64")) && At(8, "WAVE")
+               || At(0, "FORM") && (At(8, "AIFF") || At(8, "AIFC"))
+               || At(0, "fLaC") || At(0, "OggS") || At(4, "ftyp") || At(0, "ID3")
+               || head.Length >= 2 && head[0] == 0xFF && (head[1] & 0xE0) == 0xE0;
+    }
+
     public static bool IsAudio(string? contentType) =>
         contentType is not null && contentType.StartsWith("audio/", StringComparison.OrdinalIgnoreCase)
                                 && contentType.Length <= 50 && !contentType.Any(char.IsWhiteSpace);

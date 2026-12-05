@@ -10,7 +10,8 @@ using music_time_manager.Core.Models;
 namespace music_time_manager.API.Controllers;
 
 public record TrackTitleRequest(string Title);
-public record UploadUrlRequest(string FileName, string ContentType, long SizeBytes);
+/// <param name="ContentMd5">Base64 MD5 of the file; the browser sends it as the Content-MD5 header of the PUT.</param>
+public record UploadUrlRequest(string FileName, string ContentType, long SizeBytes, string ContentMd5);
 public record CompleteUploadRequest(double DurationSeconds, float[]? Peaks);
 public record AddCommentRequest(Guid VersionId, Guid? ParentId, double StartSeconds, double? EndSeconds, string Text,
     CommentKind? Kind);
@@ -54,7 +55,7 @@ public class TracksController(ITrackService tracks, IFailureHandler failureHandl
     {
         if (User.GetUserId() is not { } userId) return Unauthorized();
         return Respond(await tracks.RequestUpload(groupId, releaseId, trackId, request.FileName, request.ContentType,
-            request.SizeBytes, userId, ct));
+            request.SizeBytes, request.ContentMd5, userId, ct));
     }
 
     /// <summary>Step 2: the file is in storage; check it and number the version.</summary>
