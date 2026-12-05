@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using System.Diagnostics;
 using System.Security.Claims;
 using System.Text.Json.Serialization;
@@ -13,10 +14,14 @@ using music_time_manager.Application.Services;
 using music_time_manager.Infrastructure;
 using music_time_manager.Infrastructure.Options;
 using music_time_manager.Persistence;
+using music_time_manager.API.Authorization;
 using music_time_manager.API.Extensions;
+using music_time_manager.Persistence.Repositories;
+using music_time_manager.API.Middlewares;
 using music_time_manager.API.Middlewares.ExceptionHandlers;
 using music_time_manager.Application.Interfaces.Services;
 using music_time_manager.Infrastructure.Notifications;
+using music_time_manager.Infrastructure.Storage;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -43,11 +48,24 @@ builder.Services.AddControllers()
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
     });
 
+builder.Services.AddMemoryCache();
+builder.Services.AddScoped<UserAccessCache>();
+builder.Services.AddScoped<IAuthorizationHandler, ApprovedUserHandler>();
+
 builder.Services.AddAuthorization(options =>
 {
-    options.FallbackPolicy = new AuthorizationPolicyBuilder()
+    // [Authorize] and endpoints without attributes both require an approved account.
+    var approved = new AuthorizationPolicyBuilder()
         .RequireAuthenticatedUser()
+        .AddRequirements(new ApprovedUserRequirement(requireSiteAdmin: false))
         .Build();
+    options.DefaultPolicy = approved;
+    options.FallbackPolicy = approved;
+
+    options.AddPolicy(Policies.Authenticated, policy => policy.RequireAuthenticatedUser());
+    options.AddPolicy(Policies.SiteAdmin, policy => policy
+        .RequireAuthenticatedUser()
+        .AddRequirements(new ApprovedUserRequirement(requireSiteAdmin: true)));
 });
 
 builder.Services.AddHealthChecks();
@@ -64,9 +82,14 @@ builder.Services.AddPersistence(builder.Configuration);
 builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<ITaskService, TaskService>();
 builder.Services.AddScoped<ISubtaskService, SubtaskService>();
+builder.Services.AddScoped<IGroupService, GroupService>();
+builder.Services.AddScoped<IReleaseService, ReleaseService>();
+builder.Services.AddScoped<ITrackService, TrackService>();
+builder.Services.AddAudioStorage(builder.Configuration);
 
 // Handlers
 builder.Services.AddScoped<IFailureHandler, FailureHandler>();
+builder.Services.AddSingleton<music_time_manager.API.Events.LiveEvents>();
 
 builder.Services.AddScoped<IJwtProvider, JwtProvider>();
 builder.Services.AddScoped<IPasswordHasher, PasswordHasher>();
@@ -79,6 +102,9 @@ builder.Services.AddHostedService<TelegramPollingService>();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
 builder.Services.AddTelegramService(builder.Configuration);
+
+// Tests disable limits: many requests come from one client.
+var rateLimitingEnabled = builder.Configuration.GetValue("RateLimiting:Enabled", true);
 
 builder.Services.AddRateLimiter(options =>
 {
@@ -102,64 +128,54 @@ builder.Services.AddRateLimiter(options =>
             await context.HttpContext.Response.WriteAsJsonAsync(problemDetails, cancellationToken: token);
         }
     };
-    
-    options.AddPolicy("per-user", (httpContext =>
-    {
-        string? userId = httpContext.User.FindFirstValue("userId");
 
-        if (!string.IsNullOrWhiteSpace(userId))
-        {
-            return RateLimitPartition.GetTokenBucketLimiter(
-                userId,
-                _ => new TokenBucketRateLimiterOptions()
-                {
-                    TokenLimit = 20,
-                    TokensPerPeriod = 10, 
-                    ReplenishmentPeriod = TimeSpan.FromMinutes(1)
-                });
-        }
-        
-        return RateLimitPartition.GetFixedWindowLimiter(
-            "anonymous",
-            _ => new FixedWindowRateLimiterOptions()
-            {
-                PermitLimit = 5,
-                Window = TimeSpan.FromSeconds(10)
-            });
-    }));
-    
-    options.AddPolicy("get-stats", (httpContext =>
+    options.AddPolicy("per-user", httpContext =>
     {
-        string? userId = httpContext.User.FindFirstValue("userId");
+        if (!rateLimitingEnabled) return RateLimitPartition.GetNoLimiter("disabled");
 
-        if (!string.IsNullOrWhiteSpace(userId))
-        {
-            return RateLimitPartition.GetTokenBucketLimiter(
-                userId,
-                _ => new TokenBucketRateLimiterOptions()
-                {
-                    TokenLimit = 40,
-                    TokensPerPeriod = 15, 
-                    ReplenishmentPeriod = TimeSpan.FromMinutes(1)
-                });
-        }
-        
-        return RateLimitPartition.GetFixedWindowLimiter(
-            "anonymous",
-            _ => new FixedWindowRateLimiterOptions()
+        string? userId = httpContext.User.FindFirstValue("userId");
+        if (string.IsNullOrWhiteSpace(userId))
+            return RateLimitPartition.GetFixedWindowLimiter(
+                $"anon:{httpContext.Connection.RemoteIpAddress}",
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1) });
+
+        // Reads get their own, larger bucket: one screen fires many GETs (members page loads stats per member),
+        // and a shared bucket made normal browsing hit 429.
+        bool isRead = HttpMethods.IsGet(httpContext.Request.Method) || HttpMethods.IsHead(httpContext.Request.Method);
+        return isRead
+            ? RateLimitPartition.GetTokenBucketLimiter($"read:{userId}", _ => new TokenBucketRateLimiterOptions
             {
-                PermitLimit = 5,
-                Window = TimeSpan.FromSeconds(10)
+                TokenLimit = 600,
+                TokensPerPeriod = 300,
+                ReplenishmentPeriod = TimeSpan.FromMinutes(1)
+            })
+            : RateLimitPartition.GetTokenBucketLimiter($"write:{userId}", _ => new TokenBucketRateLimiterOptions
+            {
+                TokenLimit = 120,
+                TokensPerPeriod = 60,
+                ReplenishmentPeriod = TimeSpan.FromMinutes(1)
             });
-    }));
-    
-    options.AddPolicy("auth", httpContext =>
-        RateLimitPartition.GetFixedWindowLimiter(
+    });
+
+    // Invite codes must not be brute-forced: few attempts per user.
+    options.AddPolicy("join", httpContext => !rateLimitingEnabled
+        ? RateLimitPartition.GetNoLimiter("disabled")
+        : RateLimitPartition.GetFixedWindowLimiter(
+            httpContext.User.FindFirstValue("userId") ?? "anonymous",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 10,
+                Window = TimeSpan.FromMinutes(10)
+            }));
+
+    options.AddPolicy("auth", httpContext => !rateLimitingEnabled
+        ? RateLimitPartition.GetNoLimiter("disabled")
+        : RateLimitPartition.GetFixedWindowLimiter(
             httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
             _ => new FixedWindowRateLimiterOptions
             {
-                PermitLimit = 5,
-                Window = TimeSpan.FromSeconds(10)
+                PermitLimit = 10,
+                Window = TimeSpan.FromMinutes(1)
             }));
 });
 
@@ -170,7 +186,7 @@ builder.Services.AddCors(options =>
     options.AddPolicy("frontend", policy =>
     {
         policy.WithOrigins(
-                "http://127.0.0.1:5173", 
+                "http://127.0.0.1:5173",
                 "http://localhost:5173",
                 "https://music-time-manager-1.onrender.com")
             .AllowAnyHeader()
@@ -199,6 +215,21 @@ using (var scope = app.Services.CreateScope())
     {
         var dbContext = serviceProvider.GetRequiredService<MusicTimeManagerDbContext>();
         await DbInitializer.InitializeAsync(dbContext);
+
+        // Site admin comes from config, never from the API. Only an existing account is promoted.
+        var adminUsername = app.Configuration["Admin:Username"];
+        if (!string.IsNullOrWhiteSpace(adminUsername))
+        {
+            var userRepository = serviceProvider.GetRequiredService<IUserRepository>();
+            if (!await userRepository.PromoteToSiteAdmin(adminUsername, CancellationToken.None))
+                logger.LogWarning("Admin user {Username} not promoted: no account or several accounts with this name", adminUsername);
+        }
+
+        var movedTasks = await LegacyGroupMigration.RunAsync(dbContext, adminUsername);
+        if (movedTasks > 0)
+            logger.LogInformation("Moved {Count} legacy tasks into group {Group}", movedTasks, LegacyGroupMigration.DefaultGroupName);
+        else if (await dbContext.Tasks.AnyAsync(t => t.GroupId == null))
+            logger.LogWarning("Tasks without a group stay hidden until Admin:Username points to the site admin");
     }
     catch (Exception ex)
     {
@@ -213,7 +244,7 @@ if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
     app.UseSwaggerUI();
-    
+
 }
 app.UseExceptionHandler();
 app.UseHttpsRedirection();
@@ -228,6 +259,8 @@ app.UseRouting();
 
 app.UseCors("frontend");
 
+app.UseMiddleware<CsrfHeaderMiddleware>();
+
 app.UseAuthentication();
 app.UseAuthorization();
 
@@ -237,3 +270,6 @@ app.MapControllers();
 
 
 app.Run();
+
+// Exposes Program to WebApplicationFactory in tests.
+public partial class Program;

@@ -1,4 +1,4 @@
-﻿using music_time_manager.Core.Errors;
+using music_time_manager.Core.Errors;
 using music_time_manager.Core.Result;
 
 namespace music_time_manager.Core.Models;
@@ -8,10 +8,14 @@ public class Task
     public const int MAX_TITLE_LENGTH = 100; 
     public const int MIN_TITLE_LENGTH = 2;
     public const int MAX_DESCRIPTION_LENGTH = 1000;
+    public const int MIN_DURATION_MINUTES = 5;
+    public const int MAX_DURATION_MINUTES = 1440;
     private Task(
         Guid id, string title, DateTime dueDate, DateTime createdAt, Status status,
-        Guid createdBy, List<Subtask> subtasks, string? description, Guid? recreatedFromTaskId)
+        Guid createdBy, List<Subtask> subtasks, string? description, Guid? recreatedFromTaskId,
+        int? durationMinutes)
     {
+        DurationMinutes = durationMinutes;
         Id = id;
         Title = title;
         Description = description;
@@ -25,7 +29,10 @@ public class Task
     public Guid Id { get; private set; }
     public string Title { get; private set; }
     public string? Description { get; private set; }
+    /// <summary>Start of the task.</summary>
     public DateTime DueDate { get; private set; }
+    /// <summary>Optional length from DueDate; null means a plain deadline.</summary>
+    public int? DurationMinutes { get; private set; }
     public DateTime CreatedAt { get; private set; }
     public Status Status { get; private set; }
     public Guid CreatedBy { get; private set; }
@@ -34,9 +41,12 @@ public class Task
 
     public static ResultT<Task> Create(string title, DateTime dueDate,
         Guid createdBy, List<Subtask> subtasks, 
-        string? description, Guid? recreatedFromTaskId)
+        string? description, Guid? recreatedFromTaskId, int? durationMinutes = null)
     {
         List<Error> errors = [];
+
+        if (!IsValidDuration(durationMinutes))
+            errors.Add(TaskErrors.InvalidDuration(durationMinutes!.Value));
         
         if (string.IsNullOrWhiteSpace(title) || title.Length > MAX_TITLE_LENGTH
             || title.Length < MIN_TITLE_LENGTH)
@@ -70,17 +80,28 @@ public class Task
             createdBy: createdBy,
             description: description,
             recreatedFromTaskId: recreatedFromTaskId,
-            subtasks: subtasks);
+            subtasks: subtasks,
+            durationMinutes: durationMinutes);
         
         return ResultT<Task>.Success(task);
     }
 
     public static Task Reconstitute(Guid id, string title, DateTime dueDate, DateTime createdAt, Status status,
-        Guid createdBy, List<Subtask> subtasks, string? description, Guid? recreatedFromTaskId)
+        Guid createdBy, List<Subtask> subtasks, string? description, Guid? recreatedFromTaskId,
+        int? durationMinutes = null)
     {
         return new Task(
-            id, title, dueDate, createdAt, status, createdBy, subtasks, description, recreatedFromTaskId);
+            id, title, dueDate, createdAt, status, createdBy, subtasks, description, recreatedFromTaskId,
+            durationMinutes);
     }
+
+    private static bool IsValidDuration(int? minutes) =>
+        minutes is null or (>= MIN_DURATION_MINUTES and <= MAX_DURATION_MINUTES);
+
+    public static Result.Result UpdateDuration(int? minutes) =>
+        IsValidDuration(minutes)
+            ? Result.Result.Success
+            : Result.Result.Failures([TaskErrors.InvalidDuration(minutes!.Value)]);
 
     public static Result.Result UpdateTitle(string? title)
     {

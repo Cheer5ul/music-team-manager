@@ -1,7 +1,8 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AnimatePresence, motion } from "framer-motion";
-import { Check, Clock3, Pencil, Plus, Trash2, X } from "lucide-react";
+import { toast } from "sonner";
+import { Check, Clock3, Lock, Pencil, Plus, RotateCcw, Trash2, X } from "lucide-react";
 import { Avatar, AvatarGroup, Button, Card, Input } from "./components";
 import { getApiErrorMessage } from "./api/client";
 import {
@@ -10,24 +11,41 @@ import {
   useCreateSubtaskMutation,
   useDeleteSubtaskMutation,
   useDeleteTaskMutation,
+  useGroupId,
+  useGroupsQuery,
+  useMembersQuery,
+  usePersonalQuery,
   useSubtaskStatusMutation,
   useTaskQuery,
+  useTaskStatusMutation,
   useUpdateSubtaskMutation,
   useUpdateTaskMutation,
   useUsersQuery,
 } from "./api/hooks";
-import { cn } from "./lib";
+import { useConfirm } from "./confirm";
+import { cn, colorFor, dueLabel } from "./lib";
+import { DueDatePicker, timeRange } from "./date-picker";
+import type { UpdateTaskRequest } from "./api/tasks";
+import { StatusPill } from "./task-list";
 import type { Subtask, Task, TaskStatus, User } from "./types";
+/** Section labels and secondary actions stay quiet so the one main button stands out. */
+const labelClass = "text-sm text-stone-500 dark:text-neutral-400";
+const quietButton =
+  "inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 -mx-1.5 text-sm text-stone-500 transition hover:bg-stone-100 hover:text-stone-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100";
+const chipClass =
+  "inline-flex items-center gap-1.5 rounded-full bg-stone-100 px-2.5 py-0.5 text-xs font-medium text-stone-700 dark:bg-neutral-800 dark:text-neutral-200";
+/** Detail responses carry names only; photos come from the project's member list. */
+function useMemberLookup() {
+  const members = useMembersQuery();
+  return (id: string, username?: string | null): User | null => {
+    const m = members.data?.find((x) => x.userId === id);
+    return m ? { id, username: m.username, avatarVersion: m.avatarVersion } : username ? { id, username } : null;
+  };
+}
 const statusKey: Record<TaskStatus, string> = {
   ToDo: "status.todo",
   InProgress: "status.inProgress",
   Done: "status.done",
-};
-const asInputDate = (value: string) => {
-  const date = new Date(value);
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000)
-    .toISOString()
-    .slice(0, 16);
 };
 function UserPicker({
   selected,
@@ -75,6 +93,7 @@ function UserPicker({
 }
 function TaskAssignees({ task }: { task: Task }) {
   const { t } = useTranslation();
+  const lookup = useMemberLookup();
   const assign = useAssignTaskUsersMutation();
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState(
@@ -85,24 +104,25 @@ function TaskAssignees({ task }: { task: Task }) {
     [task.id, task.assignees],
   );
   if (!open)
-    return task.assignees?.length ? (
-      <div className="mt-2 flex flex-wrap gap-2">
-        {task.assignees.map((user: User) => (
-          <div
-            key={user.id}
-            className="flex items-center gap-2 rounded-lg bg-stone-100 px-2 py-1.5 text-sm"
-          >
-            <Avatar user={user} size="sm" />
+    return (
+      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+        {task.assignees?.map((user: User) => (
+          <div key={user.id} className="flex items-center gap-2 text-sm">
+            <Avatar user={lookup(user.id, user.username) ?? user} size="sm" />
             {user.username}
           </div>
         ))}
-      </div>
-    ) : (
-      <div className="mt-2 flex items-center gap-3">
-        <p className="text-sm text-stone-500">{t("common.notAssigned")}</p>
-        <Button className="px-2.5 py-1.5 text-xs" onClick={() => setOpen(true)}>
-          {t("common.assign")}
-        </Button>
+        <button className={quietButton} onClick={() => setOpen(true)}>
+          {task.assignees?.length ? (
+            <>
+              <Pencil size={13} /> {t("common.change")}
+            </>
+          ) : (
+            <>
+              <Plus size={14} /> {t("common.assign")}
+            </>
+          )}
+        </button>
       </div>
     );
   return (
@@ -139,6 +159,7 @@ function TaskAssignees({ task }: { task: Task }) {
 }
 function SubtaskRow({ subtask, taskId }: { subtask: Subtask; taskId: string }) {
   const { t } = useTranslation();
+  const confirm = useConfirm();
   const status = useSubtaskStatusMutation();
   const update = useUpdateSubtaskMutation();
   const remove = useDeleteSubtaskMutation();
@@ -192,8 +213,8 @@ function SubtaskRow({ subtask, taskId }: { subtask: Subtask; taskId: string }) {
         </button>
         <button
           aria-label={t("task.deleteSubtask")}
-          onClick={() =>
-            window.confirm(t("task.deleteSubtaskConfirm")) &&
+          onClick={async () =>
+            (await confirm({ title: t("task.deleteSubtaskConfirm"), confirmLabel: t("common.delete"), danger: true })) &&
             remove.mutate({ id: subtask.id, taskId })
           }
           className="shrink-0 rounded p-1.5 text-stone-500 hover:bg-red-50 hover:text-red-700"
@@ -255,25 +276,22 @@ function Subtasks({
       );
   };
   return (
-    <section className="border-t border-stone-200 pt-5">
-      <h3 className="font-medium">{t("task.subtasks")}</h3>
-      <div className="mt-3 space-y-2">
-        {subtasks.length ? (
-          subtasks.map((subtask) => (
-            <SubtaskRow key={subtask.id} subtask={subtask} taskId={taskId} />
-          ))
-        ) : (
-          <div className="flex flex-wrap items-center gap-3">
-            <p className="text-sm text-stone-500">{t("task.noSubtasks")}</p>
-            <Button
-              className="px-2.5 py-1.5 text-xs"
-              onClick={() => setOpen(true)}
-            >
-              {t("common.add")}
-            </Button>
-          </div>
+    <section>
+      <h3 className={labelClass}>
+        {t("task.subtasks")}
+        {subtasks.length > 0 && (
+          <span className="ml-2 text-stone-400 dark:text-neutral-500">
+            {t("task.subtasksProgress", { done: subtasks.filter((s) => s.status === "Done").length, total: subtasks.length })}
+          </span>
         )}
-      </div>
+      </h3>
+      {subtasks.length > 0 && (
+        <div className="mt-2 space-y-2">
+          {subtasks.map((subtask) => (
+            <SubtaskRow key={subtask.id} subtask={subtask} taskId={taskId} />
+          ))}
+        </div>
+      )}
       {open ? (
         <form onSubmit={submit} className="mt-3 flex gap-2">
           <Input
@@ -292,16 +310,11 @@ function Subtasks({
             {create.isPending ? t("common.adding") : t("common.add")}
           </Button>
         </form>
-      ) : subtasks.length ? (
-        <Button
-          variant="secondary"
-          className="mt-3 px-2.5 py-1.5 text-xs"
-          onClick={() => setOpen(true)}
-          icon={<Plus size={14} />}
-        >
-          {t("task.addSubtask")}
-        </Button>
-      ) : null}
+      ) : (
+        <button className={cn(quietButton, "mt-2")} onClick={() => setOpen(true)}>
+          <Plus size={14} /> {t("task.addSubtask")}
+        </button>
+      )}
     </section>
   );
 }
@@ -315,19 +328,22 @@ function EditTaskForm({
   onDeleted: () => void;
 }) {
   const { t } = useTranslation();
+  const confirm = useConfirm();
   const update = useUpdateTaskMutation();
   const remove = useDeleteTaskMutation();
   const [title, setTitle] = useState(task.title ?? "");
   const [description, setDescription] = useState(task.description ?? "");
-  const [dueDate, setDueDate] = useState(asInputDate(task.dueDate));
+  const [dueDate, setDueDate] = useState(() => new Date(task.dueDate));
+  const [duration, setDuration] = useState<number | null>(task.durationMinutes ?? null);
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const body: { title?: string; description?: string; dueDate?: string } = {};
+    const body: UpdateTaskRequest = {};
+    if (duration !== (task.durationMinutes ?? null)) body.durationMinutes = duration ?? 0;
     if (title !== (task.title ?? "")) body.title = title;
     if (description !== (task.description ?? ""))
       body.description = description;
-    if (dueDate !== asInputDate(task.dueDate))
-      body.dueDate = new Date(dueDate).toISOString();
+    if (dueDate.getTime() !== new Date(task.dueDate).getTime())
+      body.dueDate = dueDate.toISOString();
     if (!Object.keys(body).length) return close();
     update.mutate({ id: task.id, body }, { onSuccess: close });
   };
@@ -349,23 +365,23 @@ function EditTaskForm({
           onChange={(event) => setDescription(event.target.value)}
         />
       </label>
-      <label className="block text-sm font-medium">
-        {t("common.dueDate")}
-        <Input
-          className="mt-1.5"
-          type="datetime-local"
-          value={dueDate}
-          onChange={(event) => setDueDate(event.target.value)}
-        />
-      </label>
+      <div className="text-sm font-medium">
+        <p className="mb-1.5">{t("common.dueDate")}</p>
+        <DueDatePicker value={dueDate} onChange={setDueDate} duration={duration} onDurationChange={setDuration} />
+      </div>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <Button
           type="button"
           variant="ghost"
           className="w-full hover:bg-red-50 hover:text-red-700 sm:w-auto"
-          onClick={() =>
-            window.confirm(t("task.deleteTaskConfirm")) &&
-            remove.mutate(task.id, { onSuccess: onDeleted })
+          onClick={async () =>
+            (await confirm({ title: t("task.deleteTaskConfirm"), confirmLabel: t("common.delete"), danger: true })) &&
+            remove.mutate(task.id, {
+              onSuccess: () => {
+                onDeleted();
+                toast.success(t("task.deletedToast", { title: task.title ?? t("task.noTitle") }));
+              },
+            })
           }
           disabled={remove.isPending}
           icon={<Trash2 size={15} />}
@@ -389,6 +405,44 @@ function EditTaskForm({
     </form>
   );
 }
+/** "Created …" as a quiet note, and the main action always in reach. */
+function TaskFooter({ task, created, author }: { task: Task; created: string; author: User | null }) {
+  const { t } = useTranslation();
+  const confirm = useConfirm();
+  const status = useTaskStatusMutation();
+  const done = task.status === "Done";
+  const toggle = async () => {
+    if (!done && !(await confirm({ title: t("task.confirmDoneTitle"), text: task.title ?? undefined, confirmLabel: t("task.confirmDoneButton") })))
+      return;
+    status.mutate({ id: task.id, status: done ? "ToDo" : "Done" });
+  };
+  return (
+    <div className="mt-8 flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-stone-400 dark:text-neutral-500">
+        {author && (
+          <>
+            <span>{t("task.author")}</span>
+            <Avatar user={author} size="xs" className="ring-0" />
+            <span className="text-stone-600 dark:text-neutral-300">{author.username}</span>
+            <span>·</span>
+          </>
+        )}
+        <span>
+          {t("common.created")} {created}
+        </span>
+      </p>
+      <Button
+        variant={done ? "secondary" : "primary"}
+        disabled={status.isPending}
+        onClick={() => void toggle()}
+        icon={done ? <RotateCcw size={15} /> : <Check size={15} />}
+      >
+        {done ? t("task.reopen") : t("task.markDone")}
+      </Button>
+    </div>
+  );
+}
+
 export function TaskDetailsModal({
   taskId,
   editInitially = false,
@@ -400,9 +454,21 @@ export function TaskDetailsModal({
 }) {
   const { t, i18n } = useTranslation();
   const query = useTaskQuery(taskId);
+  const groupId = useGroupId();
+  const groups = useGroupsQuery();
+  const personal = usePersonalQuery();
+  const lookup = useMemberLookup();
   const [editing, setEditing] = useState(editInitially);
   useEffect(() => setEditing(editInitially), [taskId, editInitially]);
+  useEffect(() => {
+    if (!taskId) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [taskId, onClose]);
   const task = query.data;
+  const isPersonal = groupId != null && groupId === personal.data?.groupId;
+  const project = groups.data?.find((g) => g.id === groupId);
   const fullDate = (value: string) =>
     new Intl.DateTimeFormat(i18n.language, {
       day: "numeric",
@@ -418,21 +484,40 @@ export function TaskDetailsModal({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 overflow-y-auto bg-stone-950/20 p-4"
+          className="fixed inset-0 z-50 overflow-y-auto bg-stone-950/30 p-4 backdrop-blur-[2px]"
         >
-          <div className="grid min-h-full place-items-center">
-            <Card className="w-full max-w-2xl p-5 shadow-xl">
-              <div className="flex items-center justify-between gap-3">
-                <h2 className="min-w-0 text-lg font-semibold">
-                  {t("task.details")}
-                </h2>
-                <button
-                  aria-label={t("common.close")}
-                  onClick={onClose}
-                  className="shrink-0 rounded p-2 text-stone-500 hover:bg-stone-100"
+          <div className="grid min-h-full place-items-center" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+            <Card className="w-full max-w-2xl p-6 shadow-2xl sm:p-7">
+              {/* The task's own name is the header; edit and close are icons beside it. */}
+              <div className="flex items-start justify-between gap-3">
+                <h2
+                  className={cn(
+                    "min-w-0 break-words text-xl font-semibold leading-snug",
+                    !editing && task?.status === "Done" && "text-stone-400 line-through dark:text-neutral-500",
+                  )}
                 >
-                  <X size={18} />
-                </button>
+                  {editing ? t("task.editing") : task ? (task.title ?? t("task.noTitle")) : "\u00a0"}
+                </h2>
+                <div className="-mt-1 -mr-2 flex shrink-0 items-center">
+                  {task && !editing && (
+                    <button
+                      aria-label={t("common.edit")}
+                      title={t("common.edit")}
+                      onClick={() => setEditing(true)}
+                      className="rounded-lg p-2 text-stone-500 hover:bg-stone-100 hover:text-stone-900 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+                    >
+                      <Pencil size={17} />
+                    </button>
+                  )}
+                  <button
+                    aria-label={t("common.close")}
+                    title={t("common.close")}
+                    onClick={onClose}
+                    className="rounded-lg p-2 text-stone-500 hover:bg-stone-100 hover:text-stone-900 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+                  >
+                    <X size={18} />
+                  </button>
+                </div>
               </div>
               {query.isPending ? (
                 <p className="py-10 text-center text-sm text-stone-500">
@@ -444,64 +529,58 @@ export function TaskDetailsModal({
                 </p>
               ) : (
                 task && (
-                  <div className="mt-5">
+                  <div className="mt-3">
                     {editing ? (
-                      <EditTaskForm
-                        task={task}
-                        close={() => setEditing(false)}
-                        onDeleted={onClose}
-                      />
+                      <div className="mt-2">
+                        <EditTaskForm
+                          task={task}
+                          close={() => setEditing(false)}
+                          onDeleted={onClose}
+                        />
+                      </div>
                     ) : (
                       <>
-                        <h3 className="break-words text-xl font-semibold">
-                          {task.title ?? t("task.noTitle")}
-                        </h3>
-                        {task.description && (
-                          <p className="mt-2 break-words whitespace-pre-wrap text-sm leading-6 text-stone-600">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <StatusPill task={task} />
+                          <span className={cn(chipClass, task.isOverdue && "bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300")}>
+                            <Clock3 size={13} /> {dueLabel(task.dueDate)}
+                            {task.durationMinutes ? ` – ${timeRange(new Date(new Date(task.dueDate).getTime() + task.durationMinutes * 60_000), null, i18n.language)}` : ""}
+                          </span>
+                          {isPersonal ? (
+                            <span className={chipClass}>
+                              <Lock size={11} /> {t("task.personal")}
+                            </span>
+                          ) : (
+                            project && (
+                              <span className={chipClass}>
+                                <span className="h-2 w-2 rounded-full" style={{ background: colorFor(project.id) }} />
+                                {project.name}
+                              </span>
+                            )
+                          )}
+                        </div>
+                        {task.description ? (
+                          <p className="mt-5 break-words whitespace-pre-wrap text-[15px] leading-7 text-stone-700 dark:text-neutral-300">
                             {task.description}
                           </p>
+                        ) : (
+                          <button className={cn(quietButton, "mt-4")} onClick={() => setEditing(true)}>
+                            <Plus size={14} /> {t("task.addDescription")}
+                          </button>
                         )}
-                        <div className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
-                          <p>
-                            <span className="text-stone-500">
-                              {t("common.dueDate")}:{" "}
-                            </span>
-                            <Clock3 className="mr-1 inline" size={14} />
-                            {fullDate(task.dueDate)}
-                          </p>
-                          <p>
-                            <span className="text-stone-500">
-                              {t("common.created")}:{" "}
-                            </span>
-                            {fullDate(task.createdAt)}
-                          </p>
-                          <p>
-                            <span className="text-stone-500">
-                              {t("common.status")}:{" "}
-                            </span>
-                            {t(statusKey[task.status])}
-                          </p>
-                          <p>
-                            {task.isOverdue ? (
-                              <span className="font-medium text-red-600">
-                                {t("common.overdue")}
-                              </span>
-                            ) : (
-                              <span className="text-emerald-700">
-                                {t("common.notOverdue", "Not overdue")}
-                              </span>
-                            )}
-                          </p>
+                        <div className="mt-7 space-y-7">
+                          {!isPersonal && (
+                            <section>
+                              <h3 className={labelClass}>{t("common.assignees")}</h3>
+                              <TaskAssignees task={task} />
+                            </section>
+                          )}
+                          <Subtasks taskId={task.id} subtasks={task.subtasks ?? []} />
                         </div>
-                        <div className="mt-5 mb-6">
-                          <p className="text-sm font-medium">
-                            {t("common.assignees")}
-                          </p>
-                          <TaskAssignees task={task} />
-                        </div>
-                        <Subtasks
-                          taskId={task.id}
-                          subtasks={task.subtasks ?? []}
+                        <TaskFooter
+                          task={task}
+                          created={fullDate(task.createdAt)}
+                          author={isPersonal ? null : lookup(task.createdBy)}
                         />
                       </>
                     )}

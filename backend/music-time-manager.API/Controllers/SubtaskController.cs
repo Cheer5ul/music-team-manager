@@ -1,6 +1,7 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using music_time_manager.API.Authorization;
 using music_time_manager.API.DTOs;
 using music_time_manager.Application.DTOs;
 using music_time_manager.Application.Services;
@@ -9,7 +10,9 @@ using CoreStatus = music_time_manager.Core.Models.Status;
 namespace music_time_manager.API.Controllers;
 
 [ApiController]
-[Route("subtasks")]
+[Route("groups/{groupId:guid}/subtasks")]
+[GroupMember]
+[music_time_manager.API.Events.TaskEvents]
 public class SubtaskController : ControllerBase
 {
     private readonly ISubtaskService _subtaskService;
@@ -25,11 +28,11 @@ public class SubtaskController : ControllerBase
     [Authorize]
     [HttpGet]
     [EnableRateLimiting("per-user")]
-    public async Task<ActionResult<List<SubtaskResponse>>> GetSubtasks([FromQuery] SubtaskRequestFilter request,
+    public async Task<ActionResult<List<SubtaskResponse>>> GetSubtasks(Guid groupId, [FromQuery] SubtaskRequestFilter request,
         CancellationToken ct)
     {
         var subtasks = await _subtaskService.GetSubtasks(
-            request.Status,
+            groupId, request.Status,
             request.IsOverdue,
             request.AssigneeId,
             request.TaskId,
@@ -50,12 +53,12 @@ public class SubtaskController : ControllerBase
     }
     
     [Authorize]
-    [HttpPost("/tasks/{taskId:guid}/subtasks")]
+    [HttpPost("/groups/{groupId:guid}/tasks/{taskId:guid}/subtasks")]
     [EnableRateLimiting("per-user")]
-    public async Task<ActionResult> CreateSubtask(Guid taskId, [FromBody] CreateSubtaskRequest subtaskRequest,
+    public async Task<ActionResult> CreateSubtask(Guid groupId, Guid taskId, [FromBody] CreateSubtaskRequest subtaskRequest,
         CancellationToken ct)
     {
-        var result = await _subtaskService.CreateSubtask(taskId, subtaskRequest.Title, ct);
+        var result = await _subtaskService.CreateSubtask(groupId, taskId, subtaskRequest.Title, ct);
         if(result.IsFailure) return _failureHandler.HandleFailure(result, HttpContext);
         
         return Ok();
@@ -64,10 +67,10 @@ public class SubtaskController : ControllerBase
     [Authorize]
     [HttpPatch("{id:guid}")]
     [EnableRateLimiting("per-user")]
-    public async Task<ActionResult> UpdateSubtaskTitle(Guid id, [FromBody] UpdateSubtaskTitleRequest request,
+    public async Task<ActionResult> UpdateSubtaskTitle(Guid groupId, Guid id, [FromBody] UpdateSubtaskTitleRequest request,
         CancellationToken ct)
     {
-        var result = await _subtaskService.UpdateSubtaskTitle(id, request.NewTitle, ct);
+        var result = await _subtaskService.UpdateSubtaskTitle(groupId, id, request.NewTitle, ct);
         if(result.IsFailure) return _failureHandler.HandleFailure(result, HttpContext);
         
         return Ok();
@@ -76,10 +79,10 @@ public class SubtaskController : ControllerBase
     [Authorize]
     [HttpPatch("{id:guid}/status")]
     [EnableRateLimiting("per-user")]
-    public async Task<ActionResult> UpdateSubtaskStatus(Guid id, [FromQuery] UpdateStatusRequest request,
+    public async Task<ActionResult> UpdateSubtaskStatus(Guid groupId, Guid id, [FromQuery] UpdateStatusRequest request,
         CancellationToken ct)
     {
-        var result = await _subtaskService.UpdateSubtaskStatus(id, request.Status, ct);
+        var result = await _subtaskService.UpdateSubtaskStatus(groupId, id, request.Status, ct);
         if(result.IsFailure) return _failureHandler.HandleFailure(result, HttpContext);
         
         return Ok();
@@ -88,10 +91,10 @@ public class SubtaskController : ControllerBase
     [Authorize]
     [HttpPut("{id:guid}/assignees")]
     [EnableRateLimiting("per-user")]
-    public async Task<ActionResult> AssignUsers(Guid id, [FromBody] AssigneesUpdateRequest request,
+    public async Task<ActionResult> AssignUsers(Guid groupId, Guid id, [FromBody] AssigneesUpdateRequest request,
         CancellationToken ct)
     {
-        var result = await _subtaskService.AssignUsersToSubtask(id, request.UserIds, ct);
+        var result = await _subtaskService.AssignUsersToSubtask(groupId, id, request.UserIds, ct);
         if(result.IsFailure) return _failureHandler.HandleFailure(result, HttpContext);
         
         return Ok();
@@ -100,9 +103,9 @@ public class SubtaskController : ControllerBase
     [Authorize]
     [HttpDelete("{id:guid}")]
     [EnableRateLimiting("per-user")]
-    public async Task<ActionResult> DeleteSubtask(Guid id, CancellationToken ct)
+    public async Task<ActionResult> DeleteSubtask(Guid groupId, Guid id, CancellationToken ct)
     {
-        var result = await _subtaskService.DeleteSubtask(id, ct);
+        var result = await _subtaskService.DeleteSubtask(groupId, id, ct);
         if (result.IsFailure) return _failureHandler.HandleFailure(result, HttpContext);
         
         return Ok();

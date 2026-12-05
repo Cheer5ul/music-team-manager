@@ -1,73 +1,82 @@
-import { Navigate, Route, Routes, useLocation } from "react-router-dom";
-import { AnimatePresence } from "framer-motion";
-import { AppShell, ThemeInitializer, ThemeToaster } from "./components";
-import {
-  LoginPage,
-  RegisterPage,
-  TasksPage,
-  TodayPage,
-  TeamPage,
-} from "./pages";
-import { useMeQuery } from "./api/hooks";
-import { useTranslation } from "react-i18next";
+import { Navigate, Outlet, Route, Routes, useParams } from "react-router-dom";
+import { BootLoader } from "./boot-loader";
+import { ThemeInitializer, ThemeToaster } from "./components";
+import { AppShell } from "./shell";
+import { LoginPage, RegisterPage } from "./pages";
+import { AdminPage, BlockedScreen, OfflineScreen, PendingScreen, WelcomePage } from "./group-pages";
+import { ProjectLayout, ProjectMembersPage, ProjectSettingsPage, ProjectTasksPage } from "./project-pages";
+import { CalendarPage, MyTasksPage } from "./home-pages";
+import { MyReleasesPage, ReleasePage, ReleasesPage } from "./release-pages";
+import { AccountPage } from "./account-page";
+import { useLiveEvents } from "./live-events";
+import { isUnauthorized, useGroupsQuery, useMeQuery } from "./api/hooks";
 
-function AuthGuard() {
-  const { t } = useTranslation();
+/** Signed in and approved, otherwise the matching screen. */
+function SessionGate() {
   const session = useMeQuery();
-  if (session.isPending)
-    return (
-      <main className="grid min-h-screen place-items-center text-sm text-stone-500">
-        {t("common.loading")}
-      </main>
-    );
-  if (session.isError) return <Navigate to="/login" replace />;
-  return <AppShell />;
+  useLiveEvents(session.data?.status === "Approved" ? session.data.id : undefined);
+  // Keep showing the app while a background refetch fails; a server restart is not a logout.
+  if (session.data) {
+    if (session.data.status === "Pending") return <PendingScreen />;
+    if (session.data.status !== "Approved") return <BlockedScreen />;
+    return <Outlet />;
+  }
+  if (session.isPending) return <BootLoader />;
+  if (isUnauthorized(session.error)) return <Navigate to="/login" replace />;
+  return <OfflineScreen onRetry={() => session.refetch()} />;
 }
 
 function PublicRoute({ children }: { children: React.ReactNode }) {
-  const { t } = useTranslation();
   const session = useMeQuery();
-  if (session.isPending)
-    return (
-      <main className="grid min-h-screen place-items-center text-sm text-stone-500">
-        {t("common.loading")}
-      </main>
-    );
-  return session.isSuccess ? <Navigate to="/today" replace /> : <>{children}</>;
+  if (session.isPending) return <BootLoader />;
+  return session.data ? <Navigate to="/" replace /> : <>{children}</>;
+}
+
+/** Home is "my tasks"; without any project, onboarding comes first. */
+function HomeRedirect() {
+  const groups = useGroupsQuery();
+  if (groups.isPending) return <BootLoader />;
+  // New users see onboarding once; after "skip" they start with personal tasks.
+  const skipped = localStorage.getItem("welcome_skipped") === "1";
+  return <Navigate to={groups.data?.length || skipped ? "/tasks" : "/welcome"} replace />;
+}
+
+/** Old /g/:id/... links keep working. */
+function LegacyGroupRedirect() {
+  const { groupId } = useParams();
+  return <Navigate to={`/p/${groupId}`} replace />;
 }
 
 export function App() {
-  const location = useLocation();
   return (
     <>
       <ThemeInitializer />
       <ThemeToaster />
-      <AnimatePresence mode="wait">
-        <Routes location={location} key={location.pathname}>
-          <Route
-            path="/login"
-            element={
-              <PublicRoute>
-                <LoginPage />
-              </PublicRoute>
-            }
-          />
-          <Route
-            path="/register"
-            element={
-              <PublicRoute>
-                <RegisterPage />
-              </PublicRoute>
-            }
-          />
-          <Route element={<AuthGuard />}>
-            <Route index element={<Navigate to="/today" replace />} />
-            <Route path="/today" element={<TodayPage />} />
-            <Route path="/tasks" element={<TasksPage />} />
-            <Route path="/team" element={<TeamPage />} />
+      <Routes>
+        <Route path="/login" element={<PublicRoute><LoginPage /></PublicRoute>} />
+        <Route path="/register" element={<PublicRoute><RegisterPage /></PublicRoute>} />
+        <Route element={<SessionGate />}>
+          <Route index element={<HomeRedirect />} />
+          <Route path="/welcome" element={<WelcomePage />} />
+          <Route path="/g/:groupId/*" element={<LegacyGroupRedirect />} />
+          <Route element={<AppShell />}>
+            <Route path="/tasks" element={<MyTasksPage />} />
+            <Route path="/calendar" element={<CalendarPage />} />
+            <Route path="/releases" element={<MyReleasesPage />} />
+            <Route path="/releases/:groupId/:releaseId" element={<ReleasePage />} />
+            <Route path="/settings" element={<AccountPage />} />
+            <Route path="/admin" element={<AdminPage />} />
+            <Route path="/p/:groupId" element={<ProjectLayout />}>
+              <Route index element={<ProjectTasksPage />} />
+              <Route path="releases" element={<ReleasesPage />} />
+              <Route path="releases/:releaseId" element={<ReleasePage />} />
+              <Route path="members" element={<ProjectMembersPage />} />
+              <Route path="settings" element={<ProjectSettingsPage />} />
+            </Route>
           </Route>
-        </Routes>
-      </AnimatePresence>
+        </Route>
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
     </>
   );
 }

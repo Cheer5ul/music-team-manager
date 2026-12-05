@@ -3,6 +3,52 @@ export type TaskStatus = "ToDo" | "InProgress" | "Done";
 export interface User {
   id: string;
   username: string;
+  /** Changes on every upload; null/undefined means no avatar. */
+  avatarVersion?: number | null;
+}
+
+export type AccountStatus = "Pending" | "Approved" | "Rejected" | "Banned";
+
+export interface Me extends User {
+  status: AccountStatus;
+  isSiteAdmin: boolean;
+  /** Null until the intro tour is finished or skipped. */
+  onboardingDoneAt: string | null;
+}
+
+export type GroupRole = "Owner" | "Member";
+
+export interface Group {
+  id: string;
+  name: string;
+  role: GroupRole;
+  memberCount: number;
+  createdAt: string;
+}
+
+export interface GroupMember {
+  userId: string;
+  username: string;
+  role: GroupRole;
+  joinedAt: string;
+  avatarVersion: number | null;
+}
+
+export interface Invite {
+  id: string;
+  code: string;
+  createdAt: string;
+  expiresAt: string;
+  maxUses: number | null;
+  usedCount: number;
+}
+
+export interface AdminUser {
+  id: string;
+  username: string;
+  status: AccountStatus;
+  isSiteAdmin: boolean;
+  createdAt: string;
 }
 
 export interface Subtask {
@@ -18,7 +64,10 @@ export interface Task {
   id: string;
   title: string | null;
   description: string | null;
+  /** Start of the task. */
   dueDate: string;
+  /** Length from dueDate; null is a plain deadline (drawn one hour long). */
+  durationMinutes?: number | null;
   createdAt: string;
   status: TaskStatus;
   isOverdue: boolean;
@@ -26,6 +75,94 @@ export interface Task {
   recreatedFromTaskId: string | null;
   assignees: User[] | null;
   subtasks: Subtask[] | null;
+  /** Only in cross-project lists (my tasks, calendar). */
+  groupId?: string | null;
+  groupName?: string | null;
+  /** Set when the task is a step of a release. */
+  releaseId?: string | null;
+  releaseTitle?: string | null;
+}
+
+export interface ReleaseSummary {
+  id: string;
+  title: string;
+  releaseDate: string;
+  stepCount: number;
+  doneCount: number;
+}
+
+/** A release in the cross-project "Releases" page. */
+export interface MyRelease extends ReleaseSummary {
+  groupId: string;
+  groupName: string;
+  isPersonal: boolean;
+  trackCount: number;
+  /** Unresolved notes on its tracks. */
+  openNotes: number;
+}
+
+export interface ReleaseStep {
+  id: string;
+  title: string;
+  dueDate: string;
+  done: boolean;
+  position: number;
+}
+
+export interface ReleaseDetails {
+  id: string;
+  title: string;
+  releaseDate: string;
+  steps: ReleaseStep[];
+}
+
+export interface TrackVersion {
+  id: string;
+  number: number;
+  fileName: string;
+  sizeBytes: number;
+  durationSeconds: number;
+  uploadedBy: string;
+  uploadedByName: string;
+  uploadedAt: string;
+}
+
+export interface Track {
+  id: string;
+  title: string;
+  position: number;
+  /** Newest first. */
+  versions: TrackVersion[];
+  /** Unresolved comment threads across all versions. */
+  openComments: number;
+}
+
+export type CommentKind = "Note" | "Praise";
+
+export interface TrackComment {
+  id: string;
+  versionId: string;
+  versionNumber: number;
+  parentId?: string | null;
+  /** Note: something to fix. Praise: a moment that works. Replies share their thread's kind. */
+  kind: CommentKind;
+  startSeconds: number;
+  /** Null for a comment on a single moment. */
+  endSeconds?: number | null;
+  text: string;
+  authorId: string;
+  authorName: string;
+  resolved: boolean;
+  createdAt: string;
+  /** Set once the author changed the text. */
+  editedAt?: string | null;
+}
+
+export interface Playback {
+  url: string;
+  downloadUrl: string;
+  durationSeconds: number;
+  peaks: number[];
 }
 
 export interface UserStats {

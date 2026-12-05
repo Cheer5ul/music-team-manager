@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TrackFlow — макет релиза</title>
+<style>
+  :root { --bg:#fafaf9; --card:#fff; --line:#e7e5e4; --soft:#f5f5f4; --text:#1c1917; --muted:#78716c; --red:#dc2626; }
+  .dark { --bg:#0a0a0a; --card:#171717; --line:#333; --soft:#262626; --text:#f5f5f5; --muted:#a3a3a3; --red:#f87171; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 Inter, ui-sans-serif, system-ui, "Segoe UI", sans-serif; -webkit-font-smoothing:antialiased; }
+  .page { max-width:920px; margin:0 auto; padding:32px 20px 80px; transition:transform .42s cubic-bezier(.2,1,.3,1); }
+  .label { font-size:12px; color:var(--muted); margin:40px 0 12px; }
+  .label:first-of-type { margin-top:0; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:20px; }
+  .btn { border:1px solid var(--line); background:var(--card); color:var(--text); border-radius:10px; padding:8px 14px; font:inherit; font-size:14px; cursor:pointer; }
+  .btn.primary { background:var(--text); color:var(--bg); border-color:var(--text); }
+  .btn.danger { color:var(--red); }
+  .muted { color:var(--muted); }
+  .bar { height:6px; border-radius:3px; background:var(--soft); overflow:hidden; margin-top:12px; }
+  .bar b { display:block; height:100%; background:var(--text); transition:width .2s; }
+
+  .rel { display:flex; justify-content:space-between; align-items:center; padding:14px 0; border-top:1px solid var(--line); }
+  .rel:first-child { border-top:0; padding-top:0; }
+  .rel .t { font-weight:500; }
+  .rel .s { font-size:13px; color:var(--muted); }
+  h1 { font-size:24px; margin:0; font-weight:600; letter-spacing:-.01em; }
+
+  /* круги */
+  .scroll { overflow-x:auto; margin:24px -20px 0; padding:4px 20px 8px; }
+  .line { display:flex; position:relative; min-width:100%; width:max-content; }
+  .track, .progress { position:absolute; top:17px; height:2px; background:var(--line); transition:width .25s; }
+  .progress { background:var(--text); }
+  .st { position:relative; flex:1 0 84px; text-align:center; cursor:pointer; user-select:none; touch-action:pan-x; border-radius:12px; padding:0 2px 4px; }
+  .st:hover .c { box-shadow:0 0 0 4px var(--soft); }
+  .c { width:36px; height:36px; border-radius:50%; margin:0 auto 6px; background:var(--card); border:2px solid var(--line); display:flex; align-items:center; justify-content:center; font-size:15px; color:var(--bg); font-weight:600; position:relative; }
+  .st.done .c { background:var(--text); border-color:var(--text); }
+  .st.late .c { background:var(--red); border-color:var(--red); }
+  .st.open .c { box-shadow:0 0 0 4px var(--soft); border-color:var(--text); }
+  .st .n { font-size:13px; line-height:1.25; }
+  .st .d { font-size:12px; color:var(--muted); }
+  .st.late .d, .st.late .n { color:var(--red); }
+  .st.done .n { color:var(--muted); }
+  .st.drag { opacity:.85; background:var(--soft); cursor:grabbing; }
+  .st.drag .c { transform:scale(1.08); }
+  .st.add .c { border-style:dashed; color:var(--muted); font-size:20px; font-weight:400; }
+  .st.add .n { color:var(--muted); }
+  .hint { font-size:13px; color:var(--muted); margin-top:8px; }
+
+  /* маленькая панель справа от карточки; вылетает из нажатого кружка */
+  .side { position:absolute; width:300px; background:var(--card); border:1px solid var(--line); border-radius:16px;
+    padding:18px; display:flex; flex-direction:column; gap:14px; box-shadow:0 18px 50px rgba(0,0,0,.12), 0 2px 6px rgba(0,0,0,.04);
+    opacity:0; pointer-events:none; transform-origin:var(--ox,0) var(--oy,0);
+    transform:translate(var(--dx,-40px), var(--dy,0)) scale(.4);
+    transition:opacity .18s ease, transform .42s cubic-bezier(.2,1.35,.35,1); z-index:5; }
+  .opened .side { opacity:1; pointer-events:auto; transform:none; }
+  .side > * { opacity:0; transform:translateY(6px); transition:opacity .2s, transform .3s cubic-bezier(.2,1,.3,1); }
+  .opened .side > * { opacity:1; transform:none; }
+  .opened .side > :nth-child(2) { transition-delay:.05s; } .opened .side > :nth-child(3) { transition-delay:.09s; }
+  .opened .side > :nth-child(4) { transition-delay:.13s; } .opened .side > :nth-child(5) { transition-delay:.17s; }
+  .side.swap { animation:swap .32s cubic-bezier(.2,1.3,.35,1); }
+  @keyframes swap { 0% { transform:scale(.96); } 100% { transform:none; } }
+  /* мало места справа (телефон, узкое окно) — карточка снизу */
+  .side.sheet { position:fixed; left:12px; right:12px; bottom:12px; width:auto; top:auto !important;
+    transform:translateY(110%); transform-origin:50% 100%; }
+  .opened .side.sheet { transform:none; }
+  .side-head { display:flex; justify-content:space-between; align-items:center; }
+  .side-head b { font-size:17px; }
+  .x { border:0; background:none; font-size:22px; color:var(--muted); cursor:pointer; line-height:1; padding:4px 8px; }
+  .f > span { display:block; font-size:13px; color:var(--muted); margin-bottom:6px; }
+  .inp { width:100%; border:1px solid var(--line); border-radius:10px; padding:10px 12px; background:var(--card); color:var(--text); font:inherit; }
+  .inp:focus { outline:none; border-color:var(--text); }
+  .chips { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
+  .chip { border:1px solid var(--line); border-radius:999px; padding:4px 12px; font-size:13px; background:var(--card); color:var(--text); cursor:pointer; font-family:inherit; }
+  .chip.on { border-color:var(--text); }
+  .side .grow { flex:1; }
+  .side .row { display:flex; gap:8px; }
+  .side .row .btn { flex:1; }
+  .note { font-size:13px; color:var(--muted); background:var(--soft); border-radius:10px; padding:10px 12px; }
+  .proto { font-size:13px; color:var(--muted); margin-bottom:20px; }
+  .crumbs { font-size:13px; color:var(--muted); }
+  .head-row { display:flex; justify-content:space-between; align-items:center; margin:4px 0 16px; gap:12px; }
+  .rel { cursor:pointer; border-radius:10px; margin:0 -10px; padding-left:10px; padding-right:10px; }
+  .rel:hover { background:var(--soft); }
+  .empty { color:var(--muted); font-size:14px; padding:12px 0; }
+  .back { border:0; background:none; color:var(--muted); font:inherit; font-size:14px; cursor:pointer; padding:4px 0; margin-bottom:12px; }
+  .back:hover { color:var(--text); }
+  section { animation:enter .35s cubic-bezier(.2,1,.3,1); }
+  @keyframes enter { from { opacity:0; transform:translateY(8px); } }
+  .modal-wrap { position:fixed; inset:0; background:rgba(0,0,0,.25); display:flex; overflow-y:auto; padding:16px;
+    opacity:0; pointer-events:none; transition:opacity .2s; z-index:10; }
+  .modal-wrap.on { opacity:1; pointer-events:auto; }
+  .modal { margin:auto; width:min(440px,100%); display:flex; flex-direction:column; gap:16px; transform:scale(.94) translateY(10px); transition:transform .35s cubic-bezier(.2,1.3,.35,1); }
+  .modal-wrap.on .modal { transform:none; }
+  .toggle { position:fixed; right:16px; top:16px; z-index:0; }
+</style>
+</head>
+<body>
+<button class="btn toggle" onclick="document.documentElement.classList.toggle('dark')">Тёмная / светлая</button>
+<div class="page">
+
+  <div class="proto">Кликабельный макет: откройте релиз или нажмите «Новый релиз».</div>
+
+  <!-- экран 1: список релизов проекта -->
+  <section id="vList">
+    <div class="crumbs">Ночной сдвиг</div>
+    <div class="head-row"><h1>Релизы</h1><button class="btn primary" id="newBtn">+ Новый релиз</button></div>
+    <div class="card" id="relList"></div>
+  </section>
+
+  <!-- экран 2: один релиз -->
+  <section id="vRel" hidden>
+    <button class="back" id="back">← Все релизы</button>
+    <div class="card" id="relCard">
+      <h1 id="relTitle"></h1>
+      <div class="muted" id="relWhen"></div>
+      <div class="bar"><b id="bar"></b></div>
+      <div class="muted" style="font-size:13px;margin-top:6px" id="count"></div>
+      <div class="scroll" id="scroll"><div class="line" id="line"></div></div>
+      <div class="hint">Нажмите на кружок, чтобы изменить. Потяните мышкой, чтобы поменять порядок (на телефоне — удержать и тянуть).</div>
+    </div>
+  </section>
+</div>
+
+<aside class="side" id="side" aria-label="Шаг">
+    <div class="side-head"><b id="sideTitle">Шаг</b><button class="x" onclick="closeSide()" aria-label="Закрыть">×</button></div>
+    <label class="f"><span>Название</span><input class="inp" id="fName" maxlength="40" placeholder="Например, Мастеринг"></label>
+    <div class="f"><span>Срок</span><input class="inp" id="fDate" type="date">
+      <div class="chips" id="quick"></div></div>
+    <button class="btn" id="fDone"></button>
+    <button class="btn danger" id="fDel">Удалить шаг</button>
+  </aside>
+
+<!-- окно «Новый релиз» -->
+<div class="modal-wrap" id="modal">
+  <div class="card modal" role="dialog" aria-label="Новый релиз">
+    <div class="side-head"><b>Новый релиз</b><button class="x" id="mClose" aria-label="Закрыть">×</button></div>
+    <label class="f"><span>Название</span><input class="inp" id="nName" placeholder="Например, «Огни трассы»" maxlength="60"></label>
+    <div class="f"><span>Когда выходит</span><input class="inp" id="nDate" type="date">
+      <div class="chips" id="nQuick"><button class="chip" data-days="30">Через месяц</button><button class="chip" data-days="60">Через 2 месяца</button><button class="chip" data-days="90">Через 3 месяца</button></div></div>
+    <div class="note">Будет 5 шагов: Бит, Запись, Сведение, Обложка, Релиз — сроки посчитаются от даты выхода.
+      Потом их можно менять, переставлять и добавлять свои.</div>
+    <div style="display:flex;justify-content:flex-end;gap:8px"><button class="btn" id="mCancel">Отмена</button><button class="btn primary" id="mCreate">Создать</button></div>
+  </div>
+</div>
+
+<script>
+const TODAY = new Date(2026, 11, 4, 12);
+let RELEASE;
+const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const MONTHS = ["янв.","февр.","марта","апр.","мая","июня","июля","авг.","сент.","окт.","нояб.","дек."];
+const label = s => { const d = new Date(s + "T12:00"); return d.getDate() + " " + MONTHS[d.getMonth()]; };
+
+const releases = [
+  { id: 1, title: "Огни трассы", date: "2027-01-16", steps: [
+    { id: 1, name: "Бит",      date: "2026-11-20", done: true },
+    { id: 2, name: "Запись",   date: "2026-12-02", done: false },
+    { id: 3, name: "Сведение", date: "2026-12-20", done: false },
+    { id: 4, name: "Обложка",  date: "2026-12-28", done: false },
+    { id: 5, name: "Релиз",    date: "2027-01-16", done: false } ] },
+  { id: 2, title: "После заката", date: "2027-03-20", steps: [] },
+];
+const BASE = [["Бит", -56], ["Запись", -42], ["Сведение", -28], ["Обложка", -21], ["Релиз", 0]];
+let nextId = 100, openId = null, rel = null, steps = [];
+releases[1].steps = BASE.map(([name, n]) => ({ id: nextId++, name, date: iso(addDays(new Date("2027-03-20T12:00"), n)), done: false }));
+
+const plural = (n, a, b, c) => n % 10 === 1 && n % 100 !== 11 ? a : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? b : c;
+function when(dateIso) {
+  const d = new Date(dateIso + "T12:00"), days = Math.round((d - TODAY) / 864e5);
+  const full = d.getDate() + " " + ["января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"][d.getMonth()];
+  const rel = days > 0 ? `через ${days} ${plural(days, "день", "дня", "дней")}` : days === 0 ? "сегодня" : "уже вышел";
+  return { full, rel };
+}
+const line = document.getElementById("line");
+const $ = id => document.getElementById(id);
+
+function renderList() {
+  $("relList").innerHTML = releases.length ? releases.map(r => {
+    const w = when(r.date), d = r.steps.filter(s => s.done).length;
+    return `<div class="rel" data-rel="${r.id}"><div><div class="t">${r.title}</div>
+      <div class="s">${w.full} · ${w.rel} · готово ${d} из ${r.steps.length}</div></div><span class="muted">›</span></div>`;
+  }).join("") : '<div class="empty">Релизов пока нет. Нажмите «Новый релиз».</div>';
+}
+function show(view) {
+  $("vList").hidden = view !== "list"; $("vRel").hidden = view !== "rel";
+  scrollTo(0, 0);
+}
+function openRelease(id) {
+  rel = releases.find(r => r.id === id); steps = rel.steps; RELEASE = new Date(rel.date + "T12:00");
+  $("relTitle").textContent = rel.title;
+  const w = when(rel.date); $("relWhen").textContent = `Выходит ${w.full} · ${w.rel}`;
+  show("rel"); render();
+}
+$("relList").onclick = e => { const r = e.target.closest("[data-rel]"); if (r) openRelease(+r.dataset.rel); };
+$("back").onclick = () => { closeSide(); renderList(); show("list"); };
+
+/* окно «Новый релиз» */
+const modal = $("modal");
+function openModal() {
+  $("nName").value = ""; $("nDate").value = iso(addDays(TODAY, 30)); markQuick();
+  modal.classList.add("on"); setTimeout(() => $("nName").focus(), 50);
+}
+const closeModal = () => modal.classList.remove("on");
+function markQuick() {
+  for (const c of $("nQuick").children) c.classList.toggle("on", iso(addDays(TODAY, +c.dataset.days)) === $("nDate").value);
+}
+$("newBtn").onclick = openModal;
+$("mClose").onclick = $("mCancel").onclick = closeModal;
+modal.onclick = e => { if (e.target === modal) closeModal(); };
+$("nQuick").onclick = e => { const n = e.target.dataset.days; if (n) { $("nDate").value = iso(addDays(TODAY, +n)); markQuick(); } };
+$("nDate").onchange = markQuick;
+$("mCreate").onclick = () => {
+  const title = $("nName").value.trim(), date = $("nDate").value;
+  if (!title) { $("nName").focus(); $("nName").style.borderColor = "var(--red)"; return; }
+  if (!date) return;
+  const r = { id: nextId++, title, date,
+    steps: BASE.map(([name, n]) => ({ id: nextId++, name, date: iso(addDays(new Date(date + "T12:00"), n)), done: false })) };
+  releases.unshift(r); closeModal(); openRelease(r.id);
+};
+$("nName").oninput = e => { e.target.style.borderColor = ""; };
+
+function render() {
+  if (!rel) return;
+  const done = steps.filter(s => s.done).length;
+  document.getElementById("bar").style.width = (steps.length ? done / steps.length * 100 : 0) + "%";
+  document.getElementById("count").textContent = `Готово ${done} из ${steps.length}`;
+  line.innerHTML = '<div class="track" id="track"></div><div class="progress" id="prog"></div>' + steps.map(s => {
+    const late = !s.done && new Date(s.date + "T23:59") < TODAY;
+    const cls = s.done ? "done" : late ? "late" : "";
+    return `<div class="st ${cls} ${s.id === openId ? "open" : ""}" data-id="${s.id}">
+      <div class="c">${s.done ? "✓" : late ? "!" : ""}</div>
+      <div class="n">${s.name || "Без названия"}</div><div class="d">${label(s.date)}</div></div>`;
+  }).join("") + '<div class="st add" data-add="1"><div class="c">+</div><div class="n">Добавить</div></div>';
+  // серая линия — от первого кружка до «+», чёрная — до последнего готового
+  const centers = [...line.querySelectorAll(".st")].map(el => el.offsetLeft + el.offsetWidth / 2);
+  let last = -1; steps.forEach((s, i) => { if (s.done) last = i; });
+  const x0 = centers[0] ?? 0;
+  Object.assign($("track").style, { left: x0 + "px", width: (centers.at(-1) - x0) + "px" });
+  Object.assign($("prog").style, { left: x0 + "px", width: (last > 0 ? centers[last] - x0 : 0) + "px" });
+}
+
+const side = document.getElementById("side");
+function openSide(id) {
+  openId = id; const s = steps.find(x => x.id === id);
+  $("fName").value = s.name; $("fDate").value = s.date;
+  $("fDone").textContent = s.done ? "Вернуть в работу" : "Отметить готовым";
+  $("fDone").className = s.done ? "btn" : "btn primary";
+  $("quick").innerHTML = [["За неделю до релиза", -7], ["За 2 недели", -14], ["За месяц", -30]]
+    .map(([t, n]) => `<button class="chip" data-d="${iso(addDays(RELEASE, n))}">${t}</button>`).join("");
+  const wasOpen = document.body.classList.contains("opened");
+  render(); place(id);
+  if (wasOpen) { side.classList.remove("swap"); void side.offsetWidth; side.classList.add("swap"); }
+  else requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add("opened")));
+  setTimeout(() => $("fName").focus({ preventScroll: true }), 250);
+}
+// справа от карточки релиза; если места нет — снизу экрана
+function place(id) {
+  const page = document.querySelector(".page");
+  const sheet = innerWidth < 760;
+  side.classList.toggle("sheet", sheet);
+  page.style.transform = "";
+  if (sheet) { side.style.left = side.style.top = ""; return; }
+  // не хватает места справа — страница плавно отъезжает влево
+  let card = $("relCard").getBoundingClientRect();
+  const need = card.right + 24 + 300 + 16 - document.documentElement.clientWidth;
+  if (need > 0) { page.style.transform = `translateX(${-Math.min(need, card.left - 16)}px)`; }
+  card = { right: card.right - Math.max(0, Math.min(need, card.left - 16)), top: card.top };
+  const dotRaw = line.querySelector(`.st[data-id="${id}"] .c`).getBoundingClientRect();
+  const shift = Math.max(0, Math.min(need, $("relCard").getBoundingClientRect().left - 16));
+  const dot = { left: dotRaw.left - shift, top: dotRaw.top, width: dotRaw.width, height: dotRaw.height };
+  const left = card.right + 24 + scrollX, top = card.top + scrollY;
+  side.style.left = left + "px"; side.style.top = top + "px";
+  // точка, из которой «вылетает» панель — центр кружка
+  const ox = dot.left + dot.width / 2 + scrollX - left, oy = dot.top + dot.height / 2 + scrollY - top;
+  side.style.setProperty("--ox", ox + "px"); side.style.setProperty("--oy", oy + "px");
+  side.style.setProperty("--dx", "0px"); side.style.setProperty("--dy", "0px");
+}
+function closeSide() {
+  if (rel) steps = rel.steps = steps.filter(s => s.name.trim()); // шаг без названия при закрытии не сохраняется
+  openId = null; document.body.classList.remove("opened"); document.querySelector(".page").style.transform = ""; render(); }
+document.addEventListener("pointerdown", e => {
+  if (openId && !e.target.closest(".side, .st")) closeSide();
+});
+addEventListener("resize", () => { render(); if (openId) place(openId); });
+const cur = () => steps.find(x => x.id === openId);
+$("fName").oninput = e => { cur().name = e.target.value; render(); };
+$("fDate").onchange = e => { if (e.target.value) { cur().date = e.target.value; render(); } };
+$("quick").onclick = e => { const d = e.target.dataset.d; if (d) { cur().date = d; $("fDate").value = d; render(); } };
+$("fDone").onclick = () => { cur().done = !cur().done; openSide(openId); };
+$("fDel").onclick = () => {
+  if (!confirm(`Удалить шаг «${cur().name}»?`)) return;
+  steps = rel.steps = steps.filter(x => x.id !== openId); closeSide();
+};
+document.addEventListener("keydown", e => { if (e.key === "Escape") { if (modal.classList.contains("on")) closeModal(); else closeSide(); } });
+
+/* нажатие и перетаскивание */
+let drag = null;
+line.addEventListener("pointerdown", e => {
+  const el = e.target.closest(".st"); if (!el) return;
+  if (el.dataset.add) return;
+  drag = { el, x: e.clientX, y: e.clientY, active: false, timer: null, touch: e.pointerType !== "mouse" };
+  if (drag.touch) drag.timer = setTimeout(() => startDrag(e.pointerId), 300);
+});
+function startDrag(pid) {
+  if (!drag) return;
+  drag.active = true; drag.el.classList.add("drag");
+  drag.el.setPointerCapture(pid);
+  $("scroll").style.overflowX = "hidden";
+}
+line.addEventListener("pointermove", e => {
+  if (!drag) return;
+  const dist = Math.hypot(e.clientX - drag.x, e.clientY - drag.y);
+  if (!drag.active) {
+    if (drag.touch) { if (dist > 8) { clearTimeout(drag.timer); drag = null; } return; } // пользователь листает
+    if (dist > 5) startDrag(e.pointerId); else return;
+  }
+  e.preventDefault();
+  for (const other of line.querySelectorAll(".st:not(.add)")) {
+    if (other === drag.el) continue;
+    const r = other.getBoundingClientRect(), mid = r.left + r.width / 2;
+    const before = drag.el.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING;
+    if (before && e.clientX > mid) { other.after(drag.el); break; }
+    if (!before && e.clientX < mid) { other.before(drag.el); break; }
+  }
+});
+function endDrag(e) {
+  if (!drag) return;
+  clearTimeout(drag.timer);
+  if (drag.active) {
+    const order = [...line.querySelectorAll(".st[data-id]")].map(x => +x.dataset.id);
+    steps.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+    $("scroll").style.overflowX = "";
+    drag = null; render();
+  } else if (e.type === "pointerup") {
+    const id = +drag.el.dataset.id; drag = null; openSide(id);
+  } else drag = null;
+}
+line.addEventListener("pointerup", endDrag);
+line.addEventListener("pointercancel", endDrag);
+line.addEventListener("click", e => {
+  if (!e.target.closest(".st.add")) return;
+  // пустой шаг уже есть — открываем его, а не плодим новые
+  const empty = steps.find(s => !s.name.trim());
+  if (empty) { openSide(empty.id); return; }
+  const last = steps.at(-1);
+  const step = { id: nextId++, name: "", date: last ? last.date : iso(RELEASE), done: false };
+  steps.push(step); openSide(step.id);
+});
+
+renderList();
+</script>
+</body>
+</html>

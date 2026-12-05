@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using music_time_manager.Core.Interfaces;
@@ -35,6 +35,9 @@ public static class DependencyInjection
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<ITaskRepository, TaskRepository>();
         services.AddScoped<ITelegramRepository, TelegramRepository>();
+        services.AddScoped<IGroupRepository, GroupRepository>();
+        services.AddScoped<IReleaseRepository, ReleaseRepository>();
+        services.AddScoped<ITrackRepository, TrackRepository>();
         
         return services;
     }

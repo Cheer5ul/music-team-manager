@@ -1,4 +1,4 @@
-﻿using music_time_manager.Core.Models;
+using music_time_manager.Core.Models;
 
 namespace music_time_manager.Persistence.Entities;
 
@@ -8,9 +8,17 @@ public class TaskEntity
     public string Title { get; set; }
     public string? Description { get; set; }
     public DateTime DueDate { get; set; }
+    public int? DurationMinutes { get; set; }
     public DateTime CreatedAt { get; set; }
     public Status Status { get; set; }
     public Guid CreatedBy { get; set; }
+    /// <summary>Null only for legacy tasks not yet moved into a group.</summary>
+    public Guid? GroupId { get; set; }
+    public GroupEntity? Group { get; set; }
+    /// <summary>Set when the task is a step of a release; ReleasePosition orders the steps.</summary>
+    public Guid? ReleaseId { get; set; }
+    public ReleaseEntity? Release { get; set; }
+    public int? ReleasePosition { get; set; }
     public Guid? RecreatedFromTaskId { get; set; }
     public TaskEntity? RecreatedFromTask { get; set; }
     public ICollection<TaskEntity> RecreatedTasks { get; set; } = new List<TaskEntity>();

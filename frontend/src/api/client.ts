@@ -5,12 +5,14 @@ import errorMessagesEn from "../i18n/errors.en.json";
 import { toast } from "sonner";
 import i18n from "../i18n";
 
-const apiBaseUrl =
+export const apiBaseUrl =
   import.meta.env.VITE_API_URL?.replace(/\/$/, "") || "https://localhost:7075";
 
 export const apiClient = axios.create({
   baseURL: apiBaseUrl,
   withCredentials: true,
+  // The API rejects state-changing requests without it (CSRF guard).
+  headers: { "X-Requested-With": "XMLHttpRequest" },
 });
 
 apiClient.interceptors.response.use(

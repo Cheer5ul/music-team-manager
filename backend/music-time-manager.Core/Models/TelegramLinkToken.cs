@@ -1,4 +1,4 @@
-﻿using music_time_manager.Core.Errors;
+using music_time_manager.Core.Errors;
 using music_time_manager.Core.Result;
 
 namespace music_time_manager.Core.Models;
@@ -19,7 +19,7 @@ public class TelegramLinkToken
 
     public static ResultT<TelegramLinkToken> Create(Guid userId)
     {
-        string token = GenerateToken(userId);
+        string token = GenerateToken();
 
         DateTime expiresAt = DateTime.UtcNow + TimeSpan.FromMinutes(LINK_TOKEN_EXPIRES_AFTER_MINUTES);
 
@@ -32,28 +32,21 @@ public class TelegramLinkToken
         return new TelegramLinkToken(userId, token, expiresAt);
     }
 
+    public bool IsValid(DateTime now) => ExpiresAt > now;
+
     public ResultT<string> UpdateToken(TelegramLinkToken linkToken)
     {
-        if (DateTime.UtcNow - linkToken.ExpiresAt < TimeSpan.FromMinutes(LINK_TOKEN_EXPIRES_AFTER_MINUTES))
+        if (linkToken.IsValid(DateTime.UtcNow))
         {
             return ResultT<string>.Failures([TelegramErrors.TokenStillValid()]);
         }
-        
-        var token = GenerateToken(linkToken.UserId);
-        return ResultT<string>.Success(token);
-    }
-    
-    private static string GenerateToken(Guid userId)
-    {
-        string token = string.Empty;
-        Random random = new Random();
-        int[] ints = Enumerable.Repeat(0, 4).Select(i => random.Next(0, 100)).ToArray();
-        string firstFivChar = userId.ToString().Substring(0, 4);
-        for (int i = 0; i < ints.Length; i++)
-        {
-            token = token + ints[i] + firstFivChar[i];
-        }
 
-        return token;
+        return ResultT<string>.Success(GenerateToken());
     }
+
+    // Whoever has the token links their Telegram chat to the account, so it must be unguessable.
+    // 24 random bytes -> 32 base64url chars, fits Telegram's /start payload limit (64, [A-Za-z0-9_-]).
+    private static string GenerateToken() =>
+        Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(24))
+            .Replace('+', '-').Replace('/', '_').TrimEnd('=');
 }

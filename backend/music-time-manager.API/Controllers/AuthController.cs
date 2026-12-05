@@ -1,8 +1,9 @@
-﻿using System.Security.Claims;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
+using music_time_manager.API.Authorization;
 using music_time_manager.API.DTOs;
 using music_time_manager.API.Extensions;
 using music_time_manager.Application.DTOs;
@@ -18,8 +19,8 @@ public class AuthController : ControllerBase
     private readonly IUserService _userService;
     private readonly IFailureHandler _failureHandler;
     private readonly JwtOptions  _jwtOptions;
-    
-    public AuthController(IUserService userService, 
+
+    public AuthController(IUserService userService,
         IFailureHandler failureHandler,
         IOptions<JwtOptions> jwtOptions)
     {
@@ -27,7 +28,7 @@ public class AuthController : ControllerBase
         _failureHandler = failureHandler;
         _jwtOptions = jwtOptions.Value;
     }
-    
+
     [HttpPost("register")]
     [AllowAnonymous]
     [EnableRateLimiting("auth")]
@@ -39,9 +40,9 @@ public class AuthController : ControllerBase
             registerUserRequest.Username
             , registerUserRequest.Password,
             ct);
-        
+
         if(result.IsFailure) return _failureHandler.HandleFailure(result, HttpContext);
-        
+
         return Ok();
     }
 
@@ -53,24 +54,24 @@ public class AuthController : ControllerBase
         CancellationToken ct)
     {
         var result = await _userService.Login(loginUserRequest.Username, loginUserRequest.Password, ct);
-        
+
         if(result.IsFailure) return _failureHandler.HandleFailure(result, HttpContext);
-        
+
         var token = result.Value!;
-        
+
         HttpContext.Response.Cookies.Append("access_token", token, new CookieOptions()
         {
             HttpOnly = true,
             Secure = true,
             SameSite = SameSiteMode.None,
             Expires = DateTimeOffset.UtcNow.AddHours(_jwtOptions.ExpiresHours)
-        }); 
-        
+        });
+
         return Ok();
     }
-    
+
     [HttpPost("logout")]
-    [Authorize]
+    [Authorize(Policy = Policies.Authenticated)]
     [EnableRateLimiting("per-user")]
     public ActionResult Logout()
     {
@@ -79,9 +80,9 @@ public class AuthController : ControllerBase
     }
 
     [HttpGet("me")]
-    [Authorize]
+    [Authorize(Policy = Policies.Authenticated)]
     [EnableRateLimiting("per-user")]
-    public async Task<ActionResult<UserResponseWithId>> Me(CancellationToken ct)
+    public async Task<ActionResult<MeResponse>> Me(CancellationToken ct)
     {
         var userId = User.GetUserId();
         if(userId is null) return Unauthorized();
@@ -91,6 +92,7 @@ public class AuthController : ControllerBase
 
         var user = result.Value!;
 
-        return Ok(new UserResponseWithId(user.Id, user.UserName));
+        return Ok(new MeResponse(user.Id, user.UserName, user.Status, user.IsSiteAdmin, user.AvatarVersion,
+            user.OnboardingDoneAt));
     }
 }

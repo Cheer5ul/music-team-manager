@@ -28,57 +28,55 @@ public class TelegramLinkService : ITelegramLinkService
     {
         var doesUserExist = await _userRepository.GetById(userId, ct);
         if(doesUserExist == null) return ResultT<string>.Failures([UserErrors.DoesNotExist(userId)]);
-        
+
         // Checking whether chat is already started
        var isChatStarted = await _tgRepository.GetChatIdByUserId(userId, ct);
        if (isChatStarted != null) return ResultT<string>.Failures([TelegramErrors.TelegramAlreadyLinked()]);
-        
+
         var checkTgLinkToken = await _tgRepository.GetLinkTokenByUserId(userId, ct);
-        if (checkTgLinkToken != null && DateTime.UtcNow - checkTgLinkToken.ExpiresAt <
-            TimeSpan.FromMinutes(TelegramLinkToken.LINK_TOKEN_EXPIRES_AFTER_MINUTES)) 
+        if (checkTgLinkToken != null && checkTgLinkToken.IsValid(DateTime.UtcNow))
         {
             return ResultT<string>.Failures([TelegramErrors.TelegramRegistrationLinkStillValid(
                 _tgNotificationSender.BuildStartLink(checkTgLinkToken.Token))]);
         }
-        
-        if (checkTgLinkToken != null && DateTime.UtcNow - checkTgLinkToken.ExpiresAt >
-            TimeSpan.FromMinutes(TelegramLinkToken.LINK_TOKEN_EXPIRES_AFTER_MINUTES))
+
+        if (checkTgLinkToken != null)
         {
-            var token = await UpdateLinkToken(checkTgLinkToken, ct); 
+            var token = await UpdateLinkToken(checkTgLinkToken, ct);
             if(token.IsFailure) return ResultT<string>.Failures(token.Errors);
-            
+
             return ResultT<string>.Success(_tgNotificationSender.BuildStartLink(token.Value!));
         }
-        
+
         var tgLinkToken = TelegramLinkToken.Create(userId);
         if(tgLinkToken.IsFailure) return ResultT<string>.Failures(tgLinkToken.Errors);
-        
+
         await _tgRepository.CreateTelegramLinkToken(tgLinkToken.Value!, ct);
 
         var link = _tgNotificationSender.BuildStartLink(tgLinkToken.Value!.Token);
-        
+
         return ResultT<string>.Success(link);
     }
 
-    public async Task<bool> IsLinked(Guid userId, CancellationToken ct = default) => 
+    public async Task<bool> IsLinked(Guid userId, CancellationToken ct = default) =>
         await _tgRepository.GetChatIdByUserId(userId, ct) is not null;
 
     public async Task<Result> LinkAsync(string token, long chatId, CancellationToken ct = default)
     {
         var userId = await _tgRepository.GetUserIdByLinkToken(token, ct);
         if(userId == null) return Result.Failures([TelegramErrors.LinkTokenNotValidAnyMore()]);
-        
+
         var doesLinkAlreadyExist = await _tgRepository.GetLinkByUserId(userId.Value, ct);
         if (doesLinkAlreadyExist is not null) return Result.Failures([TelegramErrors.TelegramAlreadyLinked()]);
-        
+
         var linkTokenExpiresAt = await _tgRepository.GetLinkTokenExpiresAt(token, ct);
         if (linkTokenExpiresAt is null) return Result.Failures([TelegramErrors.LinkTokenNotFound()]);
         if (linkTokenExpiresAt.Value < DateTime.UtcNow)
             return Result.Failures([TelegramErrors.LinkTokenNotValidAnyMore()]);
-        
+
         var tgLink = TelegramLink.Create(userId.Value, chatId);
         if(tgLink.IsFailure) return Result.Failures(tgLink.Errors);
-        
+
         await _tgRepository.LinkTelegramAsync(tgLink.Value, ct);
 
         return Result.Success;
@@ -88,17 +86,17 @@ public class TelegramLinkService : ITelegramLinkService
     {
         var updateResult = linkToken.UpdateToken(linkToken);
         if (updateResult.IsFailure) return ResultT<string>.Failures(updateResult.Errors);
-        
+
         await _tgRepository.UpdateLinkToken(linkToken.UserId, updateResult.Value!, ct);
-        
+
         return ResultT<string>.Success(updateResult.Value!);
     }
-    
+
     public async Task<ResultT<string>> UnlinkTgAccount(Guid userId,  CancellationToken ct)
     {
         var doesUserExist = await _userRepository.GetById(userId, ct);
         if(doesUserExist == null) return ResultT<string>.Failures([UserErrors.DoesNotExist(userId)]);
-        
+
         var isChatStarted = await _tgRepository.GetChatIdByUserId(userId, ct);
         if (isChatStarted == null) return ResultT<string>.Failures([TelegramErrors.UnableToUnlink()]);
 

@@ -26,8 +26,21 @@ public sealed class TelegramPollingService : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        await _botClient.DeleteWebhook(cancellationToken: stoppingToken);
-        
+        // Telegram being down or misconfigured must not take the whole API down: retry in the background.
+        while (!stoppingToken.IsCancellationRequested)
+        {
+            try
+            {
+                await _botClient.DeleteWebhook(cancellationToken: stoppingToken);
+                break;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogError(ex, "Telegram is unavailable, notifications are off. Retrying in 1 minute");
+                await Task.Delay(TimeSpan.FromMinutes(1), stoppingToken);
+            }
+        }
+
         _botClient.StartReceiving(
             updateHandler: HandleUpdateAsync,
             errorHandler: HandleErrorAsync,

@@ -65,3 +65,5 @@ frontend/.env.development
 
 # Покрытие тестами
 frontend/coverage/
+# Local Claude Code launch configs and helper scripts
+.claude/

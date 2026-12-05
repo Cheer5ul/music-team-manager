@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using music_time_manager.Core.Models;
 using music_time_manager.Persistence.Entities;
@@ -10,14 +10,26 @@ public class UserEntityConfiguration : IEntityTypeConfiguration<UserEntity>
     public void Configure(EntityTypeBuilder<UserEntity> builder)
     {
         builder.HasKey(user => user.Id);
-        
+
         builder.Property(user => user.UserName)
             .HasColumnName(nameof(UserEntity.UserName))
             .HasMaxLength(User.MAX_USERNAME_LENGTH)
             .IsRequired();
-        
+
         builder.Property(user => user.PasswordHash)
             .HasColumnName(nameof(UserEntity.PasswordHash))
             .IsRequired();
+
+        builder.Property(user => user.Status)
+            .HasConversion<string>()
+            .HasMaxLength(20)
+            .IsRequired();
+
+        builder.HasIndex(user => user.Status);
+
+        builder.HasOne<UserAvatarEntity>()
+            .WithOne(a => a.User)
+            .HasForeignKey<UserAvatarEntity>(a => a.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }

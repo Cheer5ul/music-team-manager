@@ -1,4 +1,5 @@
-﻿using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using music_time_manager.Application.Interfaces.Services;
 using music_time_manager.Application.Services;
 using music_time_manager.Core.Errors;
@@ -16,13 +17,16 @@ public class TelegramNotificationSender : ITelegramNotificationSender
     private readonly TelegramOptions _tgOptions;
     private readonly IUserRepository _userRepository;
     private readonly ITelegramRepository _telegramRepository;
+    private readonly ILogger<TelegramNotificationSender> _logger;
 
     public TelegramNotificationSender(
         ITelegramBotClient botClient,
         IOptions<TelegramOptions> options,
         IUserRepository userRepository,
-        ITelegramRepository telegramRepository)
+        ITelegramRepository telegramRepository,
+        ILogger<TelegramNotificationSender> logger)
     {
+        _logger = logger;
         _botClient = botClient;
         _tgOptions = options.Value;
         _userRepository = userRepository;
@@ -52,4 +56,21 @@ public class TelegramNotificationSender : ITelegramNotificationSender
 
     public string BuildStartLink(string token) 
         => $"https://t.me/{_tgOptions.BotUsername}?start={token}";
+
+    public async Task NotifySiteAdminsAsync(string text, CancellationToken ct = default)
+    {
+        try
+        {
+            foreach (var adminId in await _userRepository.GetSiteAdminIds(ct))
+            {
+                var chatId = await _telegramRepository.GetChatIdByUserId(adminId, ct);
+                if (chatId is not null) await _botClient.SendMessage(chatId, text, cancellationToken: ct);
+            }
+        }
+        catch (Exception ex)
+        {
+            // A Telegram outage must not break the action that triggered the notification.
+            _logger.LogWarning(ex, "Failed to notify site admins");
+        }
+    }
 }
