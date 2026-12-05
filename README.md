@@ -1,67 +1,97 @@
-# 🎵 Music Time Manager
+# 🎵 TrackFlow
 
-A task manager for a small music production team — tasks, subtasks, multiple assignees, and a calendar that reflects reality instead of a background job pretending to.
+A workspace for a small music team: plan a release step by step, upload mixes, and leave notes right on the waveform. Tasks, calendar and live updates come with it.
 
 ![.NET](https://img.shields.io/badge/.NET-10-512BD4?style=for-the-badge&logo=dotnet&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Neon-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)
-![JWT](https://img.shields.io/badge/Auth-JWT-black?style=for-the-badge&logo=jsonwebtokens&logoColor=white)
-![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?style=for-the-badge&logo=docker&logoColor=white)
-![React](https://img.shields.io/badge/React-TypeScript-61DAFB?style=for-the-badge&logo=react&logoColor=black)
-![TanStack Query](https://img.shields.io/badge/TanStack%20Query-FF4154?style=for-the-badge)
+![React](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=black)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
 ![Tailwind](https://img.shields.io/badge/Tailwind-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)
+![Backblaze B2](https://img.shields.io/badge/Backblaze-B2-E21E29?style=for-the-badge&logo=backblaze&logoColor=white)
+![Tests](https://img.shields.io/badge/tests-69%20integration-2EA44F?style=for-the-badge)
 
-**[🔗 Live demo](https://music-time-manager-1.onrender.com/)** - check out the hosted website here!
+**[🔗 Live demo](https://music-time-manager-1.onrender.com/)**
 
-## 📋 Table of Contents
+<p align="center">
+  <img src="docs/screenshots/v2/release.png" width="900" alt="A release: step circles, a track with versions, waveform and timecoded notes">
+</p>
 
-- [Overview](#-overview)
-- [Features](#-features)
-- [Tech Stack](#-tech-stack)
-- [Project Structure](#-project-structure)
-- [Getting Started](#-getting-started)
-- [API Documentation](#-api-documentation)
-- [Documentation](#-documentation)
-- [Roadmap](#-roadmap)
+## ✨ What it does
 
-## 🔍 Overview
+### 💿 Releases
+- A release is a row of **step circles** (Beat → Recording → Mixing → Mastering → Cover → Release) with deadlines spread from today to the release day. Rename, reorder by dragging, tick them off.
+- Moving the release date shifts every unfinished step with it.
+- **Personal releases** for solo work, and a **Releases** page that shows personal and project releases together.
 
-A private task manager for a 2–10 person team. `Task` is the primary entity, which is split into subtasks, and both support multiple assignees through proper many-to-many relations.
+<p align="center">
+  <img src="docs/screenshots/v2/releases.png" width="900" alt="All releases: personal and project ones">
+</p>
 
-Every non-obvious design decision is written down in `/docs` before the code.
+### 🎧 Tracks, versions and notes on the waveform
+- Each track keeps its mix versions (`v1`, `v2`, …). Switching versions **keeps the playhead and keeps playing**, so you can A/B two mixes at the same spot.
+- Drag across the waveform to mark a part, then leave a **note** ("kick and bass fight here") or a **great moment** ("this drop is huge"). Click a timecode to play exactly that part.
+- Replies, "mark fixed", an "edited" mark, and notes left on older versions.
+- WAV, FLAC and AIFF are **compressed to MP3 in the browser** (Web Worker, 256 kbps) before upload: a 40 MB WAV becomes about 7 MB, and playback stays smooth.
+- Files go straight from the browser to Backblaze B2 through signed URLs. The waveform is computed at upload and stored, so playback never downloads the file just to draw it.
 
-## ✨ Features
+<p align="center">
+  <img src="docs/screenshots/v2/track-dark.png" width="900" alt="Track player in dark mode">
+</p>
 
-### 🏗️ Architecture
-- Clean, layered architecture: `Core` (domain models, invariants, Result pattern) → `Application` (services, orchestration) → `Persistence` (EF Core, repositories, migrations) → `Infrastructure` (JWT, hashing) → `API` (controllers, DTOs)
-- Domain entities kept separate from EF Core entities — `Core` knows nothing about the ORM
-- Result pattern for expected failures instead of exceptions; a global `IExceptionHandler` for the rest
+### ✅ Tasks and calendar
+- My tasks across all projects and a personal list, grouped into Today / Next 7 days / Later.
+- Tasks with duration, subtasks and several assignees; the hour-by-hour day view supports drag-to-reschedule.
+- Overdue is computed on every read, never stored. Recreating a missed task links the new one to the original.
 
-### 🔐 Authentication & Security
-- JWT stored in an `HttpOnly`, `Secure`, `SameSite` cookie - never exposed to client-side JS
-- Rate limiting: per-user token bucket for authenticated requests, fixed window for anonymous ones. Hitting the limit returns 429 and never logs you out.
+<p align="center">
+  <img src="docs/screenshots/v2/my-tasks.png" width="900" alt="My tasks">
+</p>
+<p align="center">
+  <img src="docs/screenshots/v2/calendar.png" width="900" alt="Calendar">
+</p>
 
-### ✅ Domain Design
-- Overdue status is computed on every read (`dueDate < now && status != Done`), never stored - no background job to keep in sync
-- Statistics (completed/missed) are aggregate queries, not counter columns - nothing to desync
-- Recreating a missed task creates a new row linked back to the original via a self-referencing FK - history stays untouched
-- Errors carry a stable code (`Task.DoesNotExist`, `User.UsernameAlreadyUsed`, ...) alongside the message, so the frontend can localize without parsing English text
+### 📱 On a phone
 
-### 🖥️ Frontend
-- Tasks, subtasks, and team workload views backed entirely by the API — no mock data
-- Light/dark theme with system-preference detection and manual override
-- Responsive, mobile-first layout
+<p align="center">
+  <img src="docs/screenshots/v2/mobile-track.png" width="260" alt="Track on a phone">
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/v2/mobile-tasks.png" width="260" alt="My tasks on a phone, dark mode">
+</p>
+
+### 🧩 Also inside
+- Projects with invite codes, members and roles; accounts approved by a site admin.
+- **Live updates** over Server-Sent Events: a change by a teammate shows up without a reload.
+- Telegram notifications, onboarding tour, English and Russian UI, light and dark themes.
+
+## 🏗️ Architecture
+
+- Clean layers: `Core` (domain models, rules, Result pattern) → `Application` (services) → `Persistence` (EF Core, repositories, migrations) → `Infrastructure` (JWT, hashing, S3 storage, Telegram) → `API` (controllers, DTOs).
+- Domain models are separate from EF Core entities; `Core` knows nothing about the ORM.
+- Expected failures are results with stable error codes (`Track.InvalidFile`, `Storage.NotConfigured`, …), which the frontend localizes. A global exception handler covers the rest.
+- Project isolation everywhere: every query takes the project id, and non-members get 404.
+- Migrations apply on startup.
+
+### 🔐 Security
+- JWT in an `HttpOnly`, `Secure`, `SameSite` cookie, never visible to JavaScript; a CSRF header on state-changing requests.
+- Separate rate limits for reads and writes, plus a stricter one for login.
+- Audio is private: short-lived signed URLs only, checked by the server (size, type) before a version counts.
+
+### 🧪 Tests
+69 integration tests run the real API against throwaway PostgreSQL and MinIO containers (Testcontainers), including project isolation, permissions and storage cleanup.
 
 ## 🧰 Tech Stack
 
 | Layer | Technology |
 |---|---|
 | API | ASP.NET Core (.NET 10) |
-| Database | PostgreSQL via Npgsql / EF Core |
-| Auth | JWT (cookie-based) |
-| Frontend | React, TypeScript, Vite |
-| Data fetching | TanStack Query, Axios |
-| Styling | Tailwind CSS, Framer Motion |
-| Local dev | Docker Compose |
+| Database | PostgreSQL via EF Core / Npgsql |
+| File storage | Backblaze B2 (S3 API, AWS SDK) |
+| Auth | JWT in a cookie |
+| Frontend | React 19, TypeScript, Vite |
+| Data | TanStack Query, Axios, Server-Sent Events |
+| Audio | wavesurfer.js, lamejs (MP3 in a Web Worker) |
+| UI | Tailwind CSS, Framer Motion, i18next |
+| Tests | xUnit, Testcontainers (PostgreSQL, MinIO) |
 | Hosting | Render (API + frontend), Neon (Postgres) |
 
 ## 📁 Project Structure
@@ -69,64 +99,53 @@ Every non-obvious design decision is written down in `/docs` before the code.
 ```
 backend/
 ├── music-time-manager.API              # Controllers, DTOs, composition root
-├── music-time-manager.Application      # Services, orchestration
-├── music-time-manager.Core             # Domain models, invariants, errors
-├── music-time-manager.Infrastructure   # JWT, password hashing
-└── music-time-manager.Persistence      # EF Core, repositories, migrations
+├── music-time-manager.Application      # Services
+├── music-time-manager.Core             # Domain models, rules, errors
+├── music-time-manager.Infrastructure   # JWT, hashing, S3 storage, Telegram
+├── music-time-manager.Persistence      # EF Core, repositories, migrations
+└── music-time-manager.Tests            # Integration tests (Testcontainers)
 
-frontend/
-└── src/                                 # React app (Vite), API hooks, cookie-based auth client
+frontend/src/                            # React app, API hooks, MP3 worker
 
 docs/
 ├── en/                                  # Requirements, DB design, API design
-└── ru/                                  # Same, in Russian
+├── ru/                                  # Design notes, handoff, feature docs
+├── screenshots/                         # Current (v2) and old screenshots
+└── readme-history/                      # Earlier versions of this README
 ```
-
-## 🖼️ Screenshots
-
-<p align="center">
-  <img src="docs/screenshots/today.png" width="800" alt="Today">
-</p>
-
-<p align="center">
-  <img src="docs/screenshots/create.png" width="800" alt="Create">
-</p>
-
-<p align="center">
-  <img src="docs/screenshots/mobile1.jpg" width="250" alt="Mobile 1">
-  &nbsp;&nbsp;
-  <img src="docs/screenshots/mobile2.jpg" width="250" alt="Mobile 2">
-</p>
 
 ## 🚀 Getting Started
 
-**Prerequisites**
-- [.NET 10 SDK](https://dotnet.microsoft.com/download)
-- [Node.js](https://nodejs.org/) + npm
-- Docker (for local PostgreSQL)
+**Prerequisites:** [.NET 10 SDK](https://dotnet.microsoft.com/download), [Node.js](https://nodejs.org/), Docker.
 
-**Setup**
-1. Clone the repository
-2. Start PostgreSQL: `docker compose up -d`
-3. Copy `appsettings.Development.json.example` → `appsettings.Development.json` and fill in your connection string and JWT secret
-4. Run the API:
+1. Start PostgreSQL:
+   ```
+   docker run -d --name trackflow-pg -e POSTGRES_PASSWORD=devpass -p 5432:5432 postgres:17-alpine
+   ```
+2. Configure the API (environment variables or user secrets):
+   - `ConnectionStrings__MusicTimeManagerDbContext`
+   - `JwtOptions__SecretKey`, `JwtOptions__ExpiresHours`
+   - `Admin__Username`: this account becomes the site admin
+   - optional: `TelegramOptions__BotToken`, `TelegramOptions__BotUsername`
+   - optional, for tracks: `Storage__Endpoint`, `Storage__Region`, `Storage__Bucket`, `Storage__KeyId`, `Storage__ApplicationKey` (any S3-compatible storage; B2 CORS rules are in [`docs/ru/b2-cors.json`](docs/ru/b2-cors.json))
+3. Run the API (migrations apply on startup):
    ```
    cd backend/music-time-manager.API
-   dotnet ef database update -p ../music-time-manager.Persistence -s .
    dotnet run
    ```
-5. Run the frontend:
+4. Run the frontend:
    ```
    cd frontend
    npm install
    npm run dev
    ```
+5. Run the tests (Docker must be running):
+   ```
+   cd backend
+   dotnet test
+   ```
 
-## 📖 API Documentation
-
-Swagger UI is available automatically in the Development environment at `/swagger` once the API is running.
-
-![Swagger UI](docs/screenshots/swagger.png)
+Swagger UI is available at `/swagger` in the Development environment.
 
 ## 📚 Documentation
 
@@ -136,11 +155,17 @@ Swagger UI is available automatically in the Development environment at `/swagge
 | [`02-database-design.md`](docs/en/02-database-design.md) | ER diagram, schema, and *why* each design choice was made |
 | [`03-api-design.md`](docs/en/03-api-design.md) | REST contract, DTOs, conventions, status codes |
 
-Documentation in Russian language is available [here](docs/ru).
+Feature notes and the current plan are in [`docs/ru`](docs/ru) (Russian).
+
+## 🕰️ History
+
+The first version of this README, from before the music rework: [`docs/readme-history/README-2026-09-v1.md`](docs/readme-history/README-2026-09-v1.md).
 
 ## 🗺️ Roadmap
 
-- [x] English UI
-- [ ] Telegram bot notifications for due/overdue tasks
-- [ ] Structured logging with Serilog
-- [ ] Automated tests
+- [x] Releases with steps
+- [x] Tracks, versions, notes on the waveform
+- [x] Personal releases
+- [ ] News feed: posts, likes, comments
+- [ ] Free beats board
+- [ ] Engineer tools: plugin chains, references
