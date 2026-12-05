@@ -23,8 +23,9 @@ public record TrackComment(Guid Id, Guid VersionId, int VersionNumber, Guid? Par
     DateTime CreatedAt, DateTime? EditedAt);
 
 /// <summary>A version row as the services need it, pending or not.</summary>
+/// <remarks>SizeBytes: the size declared at upload, until completion stores the real one (the same).</remarks>
 public record TrackVersionFile(Guid Id, Guid TrackId, string ObjectKey, string FileName, string ContentType,
-    bool Ready, double DurationSeconds, float[]? Peaks);
+    long SizeBytes, bool Ready, double DurationSeconds, float[]? Peaks);
 
 public record UploadTicket(Guid VersionId, string UploadUrl, string ContentType);
 

@@ -108,6 +108,31 @@ public class TrackTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Upload_url_accepts_only_the_declared_size_even_after_completion()
+    {
+        var ctx = await CreateTrack();
+        var ticket = await RequestUpload(ctx, "mix.wav", 4);
+
+        // A bigger file through the same URL: storage refuses it, the signature covers the size.
+        var bigger = new ByteArrayContent(new byte[64 * 1024]);
+        bigger.Headers.ContentType = new MediaTypeHeaderValue(ticket.ContentType);
+        Assert.False((await Storage.PutAsync(ticket.UploadUrl, bigger)).IsSuccessStatusCode);
+
+        var exact = new ByteArrayContent("RIFF"u8.ToArray());
+        exact.Headers.ContentType = new MediaTypeHeaderValue(ticket.ContentType);
+        Assert.Equal(HttpStatusCode.OK, (await Storage.PutAsync(ticket.UploadUrl, exact)).StatusCode);
+        var complete = await ctx.Client.PostAsJsonAsync($"{ctx.Track}/versions/{ticket.VersionId}/complete",
+            new { durationSeconds = 90, peaks = Peaks });
+        Assert.Equal(HttpStatusCode.OK, complete.StatusCode);
+
+        // The URL is still alive after completion, and still refuses a swap for a bigger file.
+        var swap = new ByteArrayContent(new byte[64 * 1024]);
+        swap.Headers.ContentType = new MediaTypeHeaderValue(ticket.ContentType);
+        Assert.False((await Storage.PutAsync(ticket.UploadUrl, swap)).IsSuccessStatusCode);
+        Assert.Equal(4, (await GetTrack(ctx)).Versions.Single().SizeBytes);
+    }
+
+    [Fact]
     public async Task Pending_upload_is_not_listed_and_cannot_be_played()
     {
         var ctx = await CreateTrack();

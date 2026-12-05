@@ -36,7 +36,8 @@ public interface ITrackService
 /// </remarks>
 public class TrackService(ITrackRepository tracks, IReleaseRepository releases, IAudioStorage storage) : ITrackService
 {
-    private static readonly TimeSpan UploadUrlLifetime = TimeSpan.FromMinutes(30);
+    // Storage checks the signature when a PUT starts, so a slow upload may run past this; it only limits reuse.
+    private static readonly TimeSpan UploadUrlLifetime = TimeSpan.FromMinutes(10);
     // Long enough to listen to a whole album session without the player losing its source.
     private static readonly TimeSpan PlayUrlLifetime = TimeSpan.FromHours(2);
 
@@ -89,7 +90,7 @@ public class TrackService(ITrackRepository tracks, IReleaseRepository releases, 
         var name = Path.GetFileName(fileName.Trim());
         var key = StorageKeys.Version(groupId, releaseId, trackId, versionId, name);
         await tracks.AddPendingVersion(trackId, versionId, key, name, contentType, sizeBytes, userId, ct);
-        var url = await storage.GetUploadUrl(key, contentType, UploadUrlLifetime);
+        var url = await storage.GetUploadUrl(key, contentType, sizeBytes, UploadUrlLifetime);
         return ResultT<UploadTicket>.Success(new UploadTicket(versionId, url, contentType));
     }
 
@@ -101,9 +102,10 @@ public class TrackService(ITrackRepository tracks, IReleaseRepository releases, 
         if (version is null || version.Ready) return Result.Failures([TrackErrors.VersionNotFound(versionId)]);
         if (TrackRules.CheckWaveform(durationSeconds, peaks) is { } error) return Result.Failures([error]);
 
-        // The signed URL cannot limit size, so the limit is enforced here: anything else is removed.
+        // The URL signs the declared size; checked again here in case the storage ignored it. Anything else goes.
         var stored = await storage.Find(version.ObjectKey, ct);
-        if (stored is null || stored.SizeBytes is <= 0 or > TrackRules.MAX_FILE_BYTES
+        if (stored is null || stored.SizeBytes != version.SizeBytes
+                           || stored.SizeBytes is <= 0 or > TrackRules.MAX_FILE_BYTES
                            || !TrackRules.IsAudio(stored.ContentType))
         {
             await tracks.DeleteVersion(versionId, ct);

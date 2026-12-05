@@ -70,7 +70,7 @@ public class TrackRepository(MusicTimeManagerDbContext db) : ITrackRepository
             .Where(v => v.Id == versionId && v.TrackId == trackId
                         && v.Track.ReleaseId == releaseId && v.Track.GroupId == groupId)
             .Select(v => new TrackVersionFile(v.Id, v.TrackId, v.ObjectKey, v.FileName, v.ContentType,
-                v.Number != null, v.DurationSeconds, v.Peaks))
+                v.SizeBytes, v.Number != null, v.DurationSeconds, v.Peaks))
             .FirstOrDefaultAsync(ct);
 
     public async Task CompleteVersion(Guid versionId, long sizeBytes, double durationSeconds, float[] peaks,
